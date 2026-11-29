@@ -9,6 +9,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 - Recompiler BEQ/BNE/SLT/SLTU/SLTI/SLTIU compare only the low 32 bits. A 64-bit version is saved outside the
   tree (night-cmp64.patch), not included. Risk: some recompiled ops don't maintain the upper word, which also
   applies to the 64-bit BLTZ/BGEZ/BLEZ/BGTZ tests. The disabled ENABLE_64BIT SLT code compared low words signed.
+  JPCSP test: six games matched; GoldenEye differed (one shot 11.9%, 5952 vs 3904 VIs). Cause not examined.
 - Factor 5 graphics (Indiana Jones, Battle for Naboo): branch f5-ucode, uncommitted. Intros draw in PPSSPP; some
   frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
 - Resident Evil 2 movie ucodes: patch not applied (detection must run before the graphics HLE).
