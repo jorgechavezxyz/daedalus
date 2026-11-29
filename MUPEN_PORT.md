@@ -73,6 +73,10 @@ Install: copy `PSP/GAME/DaedalusX64` from the release zip to the PSP and put ROM
   VI ~832: recompiled div.s produced a denormal that the interpreter later rejected (Unimplemented exception).
   JPCSP has no flush-to-zero, so this was verified there with a debug build that flushes div.s results.
 
+- v11: Status.FR=1 follow-ups. The recompiler now flushes only once (v10 slowed Donkey Kong 64 badly), native
+  LDC1/SDC1 are gated, and the HLE thread switches and savestates keep the upper register halves (savestates not
+  tested). BLEZ/BGTZ test the whole 64-bit register. Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
 **Graphics / usability (Daedalus bugs found while testing)**
 - Zelda OoT/MM dialogue text: stale glyphs from the previous message (font slots reused, texture checks off on PSP).
   Zelda 4-bit textures are re-hashed on every use. Verified in PPSSPP with a scripted playthrough to the

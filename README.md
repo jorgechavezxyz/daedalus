@@ -74,6 +74,8 @@ PSP-1000 still works, through the original low-memory path.
   - Unknown RSP tasks complete instead of hanging the game.
 - **Timing:** CPU cycles per instruction (`CountPerOp`) now default to 2 like mupen64plus, with mupen's per-game exceptions for 340 ROMs in `roms.ini`. On a PSP Go this is also faster: Mario Kart 64 93.0% vs 90.4%, Majora's Mask 81.6% vs about 80%.
 
+- **v11 fixes:** Donkey Kong 64 no longer slows to a crawl (a v10 problem), two more recompiled branches check the whole 64-bit value, and 64-bit FPU registers survive thread switches. See [known issues](KNOWN_ISSUES.md).
+
 ### Benchmarking
 Put a `benchmark.txt` file in the DaedalusX64 folder. Each game then writes a `bench.log` for 120 seconds.
 

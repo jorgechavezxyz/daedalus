@@ -1,0 +1,27 @@
+# Known issues and findings (as of v11 preparation, 2026-11-29)
+
+All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing since 2026-11-21 has run on a real PSP.
+
+## Open bugs
+- n64-systemtest aborts with an exception storm after "64 bit with odd indices conversions (half mode)" (interpreter).
+  Regression since v10 (8f09172e, Status.FR=1); v9 finishes. Trace: with FR=1 still set, execution reaches an unrelated
+  test routine that faults on purpose. Source of the corrupted state not found.
+- Recompiler BEQ/BNE/SLT/SLTU/SLTI/SLTIU compare only the low 32 bits. A 64-bit version is saved outside the
+  tree (night-cmp64.patch), not included. Risk: some recompiled ops don't maintain the upper word, which also
+  applies to the 64-bit BLTZ/BGEZ/BLEZ/BGTZ tests. The disabled ENABLE_64BIT SLT code compared low words signed.
+- Factor 5 graphics (Indiana Jones, Battle for Naboo): branch f5-ucode, uncommitted. Intros draw in PPSSPP; some
+  frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
+- Resident Evil 2 movie ucodes: patch not applied (detection must run before the graphics HLE).
+- Gauntlet Legends crash (noted earlier at VI 448): not retested.
+- Ocarina of Time hung under the overnight test script, with and without the fixes; likely a shared save file in the
+  script, not confirmed.
+
+## Not verified
+- Savestate save/load with the FPR upper halves.
+- Perfect Dark denormal fix (JPCSP has no flush-to-zero).
+- Real hardware, and any speed effect there.
+
+## Ideas for later
+- Keep doubles compiled for games that switch Status.FR (today: interpreted after the first switch).
+- Two prebuilt FPR pointer tables to make mode switches cheaper (Donkey Kong 64 switched ~86,000 times in one run).
+- Save the VM package setup for JPCSP as a script.
