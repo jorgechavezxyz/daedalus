@@ -3,6 +3,12 @@
 All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing since 2026-11-21 has run on a real PSP.
 
 ## Open bugs
+- Conker's Bad Fur Day (JPCSP recompiler) stalls around its intro in some builds. Build with the HLE cache fix: 7 of
+  7 runs stalled (pc 1000117c, VIs racing); v10: 5 of 5 fine; v11 code: 8 of 8 fine; v11 plus docs only: 1 odd run in
+  7. The cache code does nothing on a first run (checked by logging), so this looks like a build/layout-sensitive
+  latent bug, possibly the TLB-mapped code problem v9 worked around with DynarecSkipMappedCode (test inconclusive).
+  Resolve before releasing anything built on the cache fix.
+- 64-bit compare change, retested with clean OS caches: 8 games matched, GoldenEye still differs (shot 2, 11.9%).
 - n64-systemtest aborts with an exception storm after "64 bit with odd indices conversions (half mode)" (interpreter).
   Regression since v10 (8f09172e, Status.FR=1); v9 finishes. Trace: with FR=1 still set, execution reaches an unrelated
   test routine that faults on purpose. Source of the corrupted state not found.
