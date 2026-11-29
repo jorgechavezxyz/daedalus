@@ -27,6 +27,8 @@ void  R4300_SetSR( u32 new_value );
 
 // Set by the recompiler when it emits double-precision code for FR=0 register pairs
 extern bool gDynarecFR0DoublesCompiled;
+extern bool gDynarecFPRPairsDisabled;
+void R4300_ResetFPRState();
 
 extern CPU_Instruction R4300Instruction[64];
 extern CPU_Instruction R4300Cop1DInstruction[64];

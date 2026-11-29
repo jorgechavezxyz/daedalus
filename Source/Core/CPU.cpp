@@ -407,6 +407,7 @@ bool CPU_RomOpen()
 	// From R4300 manual
 	gCPUState.CPUControl[C0_RAND]._u32   = 32-1;			// TLBENTRIES-1
 	//gCPUState.CPUControl[C0_SR]._u32   = 0x70400004;	//*SR_FR |*/ SR_ERL | SR_CU2|SR_CU1|SR_CU0;
+	R4300_ResetFPRState();
 	R4300_SetSR(0x70400004);
 	gCPUState.CPUControl[C0_PRID]._u32   = 0x00000b10;	// Was 0xb00 - test rom reports 0xb10!!
 	gCPUState.CPUControl[C0_CONFIG]._u32 = 0x7006E463;	// VR4300 power-on value (n64-systemtest StartupTest)

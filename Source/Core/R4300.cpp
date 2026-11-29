@@ -197,6 +197,7 @@ inline void SpeedHack(u32 pc, u32 new_pc)
 //	through gFPRHi[n] (mupen64plus set_fpr_pointers). On a mode switch the odd registers'
 //	FPU[] entries swap with gFPUHi[n-1], so the 32 x 64-bit register file is kept intact.
 bool			gDynarecFR0DoublesCompiled = false;
+bool			gDynarecFPRPairsDisabled = false;	// Set once the game has used FR=1 after pair code was compiled
 static u32		gFPUHi[32];
 static u32 *	gFPRHi[32];
 static bool		gFPRModeFR = false;
@@ -227,9 +228,21 @@ static void R4300_UpdateFPRMode()
 		if( fr && gDynarecFR0DoublesCompiled )
 		{
 			gDynarecFR0DoublesCompiled = false;
+			// Flush once only: Donkey Kong 64 switches modes every frame
+			gDynarecFPRPairsDisabled = true;
 			CPU_ResetFragmentCache();
 		}
 	}
+	R4300_SetFPRPointers();
+}
+
+// New ROM: forget the previous game's FPU mode
+void R4300_ResetFPRState()
+{
+	gFPRModeFR = false;
+	gDynarecFR0DoublesCompiled = false;
+	gDynarecFPRPairsDisabled = false;
+	for( u32 i = 0; i < 32; ++i ) gFPUHi[i] = 0;
 	R4300_SetFPRPointers();
 }
 
