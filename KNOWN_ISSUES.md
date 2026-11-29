@@ -14,8 +14,13 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
 - Resident Evil 2 movie ucodes: patch not applied (detection must run before the graphics HLE).
 - Gauntlet Legends crash (noted earlier at VI 448): not retested.
-- Ocarina of Time hung under the overnight test script, with and without the fixes; likely a shared save file in the
-  script, not confirmed.
+
+## Fixed after v11 (not yet released)
+- OS patch cache (SaveGames/Cache/<rom filename>.hle) was never checked against the ROM: a different ROM under the
+  same filename got the old addresses (this was the Ocarina of Time "hang" in testing). The cache now stores the CRCs.
+  Reproduced and fixed in JPCSP (Donkey Kong 64 then OoT under one filename).
+- Testing note: before/after runs made for v11 shared one cache across games. They were redone with clean caches
+  (9 games, v10 vs v11: shared screenshots identical).
 
 ## Not verified
 - Savestate save/load with the FPR upper halves.

@@ -105,7 +105,7 @@ u32 gNumOfOSFunctions;
 #define PATCH_RET_ERET RET_JR_ERET()
 
 // Increase this number every time we changed the symbol table
-static const u32 MAGIC_HEADER = 0x80000151;
+static const u32 MAGIC_HEADER = 0x80000152;	// 152: the ROM CRCs follow
 
 static bool gPatchesApplied = false;
 
@@ -974,6 +974,10 @@ static void Patch_FlushCache()
 		u32 data = MAGIC_HEADER;
 		fp.write(reinterpret_cast<char*>(&data), sizeof(data));
 
+		// The cache is named after the ROM file, so record which ROM it describes
+		const u32 crc[2] = { g_ROM.rh.CRC1, g_ROM.rh.CRC2 };
+		fp.write(reinterpret_cast<const char*>(crc), sizeof(crc));
+
 		for (u32 i = 0; i < nPatchSymbols; i++)
 		{
 			if (g_PatchSymbols[i]->Found )
@@ -1031,6 +1035,14 @@ static bool Patch_GetCache()
 		fp.read(reinterpret_cast<char*>(&data), sizeof(data));
 
 		if (data != MAGIC_HEADER)
+		{
+			return false;
+		}
+
+		// A different ROM under the same filename: rescan instead of patching wrong addresses
+		u32 crc[2] = { 0, 0 };
+		fp.read(reinterpret_cast<char*>(crc), sizeof(crc));
+		if (!fp || crc[0] != g_ROM.rh.CRC1 || crc[1] != g_ROM.rh.CRC2)
 		{
 			return false;
 		}
