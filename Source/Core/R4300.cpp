@@ -246,6 +246,9 @@ void R4300_ResetFPRState()
 	R4300_SetFPRPointers();
 }
 
+u32 & R4300_FPRUpper( u32 reg )	{ return *gFPRHi[reg]; }
+u32 * R4300_FPRHiBank()			{ return gFPUHi; }
+
 #define FPR_HI( reg )	( *gFPRHi[reg] )
 
 inline void StoreFPR_Long( u32 reg, u64 value )

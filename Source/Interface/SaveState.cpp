@@ -211,7 +211,11 @@ bool SaveState_SaveToFile( const std::filesystem::path &filename )
 	{
 		stream << gCPUState.FPU[i]._u32;
 	}
-	stream.skip(0x80); // used when FPU is in 64-bit mode
+	// 0x80 bytes used when FPU is in 64-bit mode: the upper halves
+	for(i = 0; i < 32; i++)
+	{
+		stream << R4300_FPRHiBank()[i];
+	}
 	for(i = 0; i < 32; i++)
 	{
 		stream << gCPUState.CPUControl[i]._u32;
@@ -290,12 +294,16 @@ bool SaveState_LoadFromFile( const std::filesystem::path &filename )
 	CPU_SetPC(value);
 	stream.read(gGPR, 256);
 	int i;
+	// Applied after Status is restored below: changing Status.FR moves registers around
+	u32 fpr[32], fpr_hi[32];
 	for(i = 0; i < 32; i++)
 	{
-		stream >> value;
-		gCPUState.FPU[i]._u32 = value;
+		stream >> fpr[i];
 	}
-	stream.skip(0x80); // used when FPU is in 64-bit mode
+	for(i = 0; i < 32; i++)
+	{
+		stream >> fpr_hi[i];
+	}
 	u32 g_dwNewCPR0[32];
 	for(i = 0; i < 32; i++)
 	{
@@ -361,6 +369,11 @@ bool SaveState_LoadFromFile( const std::filesystem::path &filename )
 		{
 			gCPUState.CPUControl[i]._u32 = g_dwNewCPR0[i];
 		}
+	}
+	for(i = 0; i < 32; i++)
+	{
+		gCPUState.FPU[i]._u32 = fpr[i];
+		R4300_FPRHiBank()[i] = fpr_hi[i];
 	}
 	//stream.skip(0x40);
 

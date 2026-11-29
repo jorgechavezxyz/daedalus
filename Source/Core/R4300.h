@@ -30,6 +30,11 @@ extern bool gDynarecFR0DoublesCompiled;
 extern bool gDynarecFPRPairsDisabled;
 void R4300_ResetFPRState();
 
+// Upper half of the 64-bit value in FPR 'reg' for the current Status.FR mode
+u32 & R4300_FPRUpper( u32 reg );
+// The 32 separately stored upper halves / swapped odd registers (for savestates)
+u32 * R4300_FPRHiBank();
+
 extern CPU_Instruction R4300Instruction[64];
 extern CPU_Instruction R4300Cop1DInstruction[64];
 
