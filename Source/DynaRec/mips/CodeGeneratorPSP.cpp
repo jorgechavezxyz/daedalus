@@ -4195,13 +4195,18 @@ inline void	CCodeGeneratorPSP::GenerateBLEZ( EN64Reg rs, const SBranchDetails * 
 	DAEDALUS_ASSERT( p_branch != nullptr, "No branch details?" );
 	DAEDALUS_ASSERT( p_branch->Direct, "Indirect branch for BLEZ?" );
 	#endif
+	// Test the whole 64-bit register: (hi | (lo != 0)) has the same sign and zeroness
 	EPspReg		reg_a( GetRegisterAndLoadLo( rs, PspReg_V0 ) );
-
-	// XXXX This may actually need to be a 64 bit compare, but this is what R4300.cpp does
+	if( !N64Reg_DontNeedSign( rs ) )
+	{
+		EPspReg		reg_hi( GetRegisterAndLoadHi( rs, PspReg_V1 ) );
+		SLTU( PspReg_A0, PspReg_R0, reg_a );
+		OR( PspReg_A0, PspReg_A0, reg_hi );
+		reg_a = PspReg_A0;
+	}
 
 	if( p_branch->ConditionalBranchTaken )
 	{
-		// Flip the sign of the test -
 		*p_branch_jump = BGTZ( reg_a, CCodeLabel(nullptr), true );
 	}
 	else
@@ -4219,45 +4224,23 @@ inline void	CCodeGeneratorPSP::GenerateBGTZ( EN64Reg rs, const SBranchDetails * 
 	DAEDALUS_ASSERT( p_branch != nullptr, "No branch details?" );
 	DAEDALUS_ASSERT( p_branch->Direct, "Indirect branch for BGTZ?" );
 	#endif
-	EPspReg		reg_lo( GetRegisterAndLoadLo( rs, PspReg_V0 ) );
-
-	//64bit compare is needed for DK64 or DK can walk trough walls
-	if(g_ROM.GameHacks == DK64)
+	// Test the whole 64-bit register: (hi | (lo != 0)) has the same sign and zeroness
+	EPspReg		reg_a( GetRegisterAndLoadLo( rs, PspReg_V0 ) );
+	if( !N64Reg_DontNeedSign( rs ) )
 	{
-#if 0
-		//Do a full 64 bit compare //Corn
-		SRL( PspReg_V0, reg_lo, 1);	//Free MSB sign bit
-		ANDI( PspReg_V1, reg_lo, 1);	//Extract LSB bit
-		OR( PspReg_V0, PspReg_V0, PspReg_V1);	//Merge with OR
 		EPspReg		reg_hi( GetRegisterAndLoadHi( rs, PspReg_V1 ) );
-		OR( PspReg_V1, PspReg_V0, reg_hi);	//Merge lo with hi part of register with sign bit
-#else
-		//This takes some shortcuts //Corn
-		EPspReg		reg_hi( GetRegisterAndLoadHi( rs, PspReg_V1 ) );
-		OR( PspReg_V1, reg_lo, reg_hi);
-#endif
-		if( p_branch->ConditionalBranchTaken )
-		{
-			// Flip the sign of the test -
-			*p_branch_jump = BLEZ( PspReg_V1, CCodeLabel(nullptr), true );
-		}
-		else
-		{
-			*p_branch_jump = BGTZ( PspReg_V1, CCodeLabel(nullptr), true );
-		}
+		SLTU( PspReg_A0, PspReg_R0, reg_a );
+		OR( PspReg_A0, PspReg_A0, reg_hi );
+		reg_a = PspReg_A0;
+	}
+
+	if( p_branch->ConditionalBranchTaken )
+	{
+		*p_branch_jump = BLEZ( reg_a, CCodeLabel(nullptr), true );
 	}
 	else
 	{
-		//Do a fast 32 bit compare //Corn
-		if( p_branch->ConditionalBranchTaken )
-		{
-			// Flip the sign of the test -
-			*p_branch_jump = BLEZ( reg_lo, CCodeLabel(nullptr), true );
-		}
-		else
-		{
-			*p_branch_jump = BGTZ( reg_lo, CCodeLabel(nullptr), true );
-		}
+		*p_branch_jump = BGTZ( reg_a, CCodeLabel(nullptr), true );
 	}
 }
 
