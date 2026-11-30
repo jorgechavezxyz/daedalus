@@ -1,4 +1,4 @@
-# Known issues and findings (as of v11 preparation, 2026-11-29)
+# Known issues and findings (as of v12 preparation, 2026-11-29)
 
 All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing since 2026-11-21 has run on a real PSP.
 
@@ -13,7 +13,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   speed in JPCSP (2048 VIs in ~150 s against ~81 s for a healthy build). Proper fix: invalidate fragments when the
   TLB mapping changes. Note: an earlier attempt at exactly that (results/day2-tlb-*.patch) did NOT stop the
   stall then, and bisection blamed compiled FPU code, so staleness is probably not the whole story.
-- Workaround restored (not yet released): roms.ini DynarecSkipMappedCode=yes for the Conker entries. Cache-fix build:
+- Workaround restored in v12: roms.ini DynarecSkipMappedCode=yes for the Conker entries. Cache-fix build:
   5 of 5 four-minute JPCSP runs did not stall (to ~2700-2900 VIs, intro only). A runtime-filter bisection failed
   because the filtered build never stalled. Next idea: thread dump at the stall (day3 debug hooks).
 - 64-bit compare change, retested with clean OS caches: 8 games matched, GoldenEye still differs (shot 2, 11.9%).
@@ -29,7 +29,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 - Resident Evil 2 movie ucodes: patch not applied (detection must run before the graphics HLE).
 - Gauntlet Legends crash (noted earlier at VI 448): not retested.
 
-## Fixed after v11 (not yet released)
+## Fixed in v12
 - OS patch cache (SaveGames/Cache/<rom filename>.hle) was never checked against the ROM: a different ROM under the
   same filename got the old addresses (this was the Ocarina of Time "hang" in testing). The cache now stores the CRCs.
   Reproduced and fixed in JPCSP (Donkey Kong 64 then OoT under one filename).

@@ -76,6 +76,8 @@ PSP-1000 still works, through the original low-memory path.
 
 - **v11 fixes:** Donkey Kong 64 no longer slows to a crawl (a v10 problem), two more recompiled branches check the whole 64-bit value, and 64-bit FPU registers survive thread switches. See [known issues](KNOWN_ISSUES.md).
 
+- **v12:** replacing a game file with a different game under the same name no longer hangs it, and Conker is back on v9's slower but steadier setting.
+
 ### Benchmarking
 Put a `benchmark.txt` file in the DaedalusX64 folder. Each game then writes a `bench.log` for 120 seconds.
 

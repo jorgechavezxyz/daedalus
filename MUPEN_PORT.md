@@ -77,6 +77,10 @@ Install: copy `PSP/GAME/DaedalusX64` from the release zip to the PSP and put ROM
   LDC1/SDC1 are gated, and the HLE thread switches and savestates keep the upper register halves (savestates not
   tested). BLEZ/BGTZ test the whole 64-bit register. Open problems: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
+- v12: the OS patch cache (SaveGames/Cache/*.hle) records the ROM CRCs, so a different ROM under the same filename
+  no longer gets the old addresses. Conker's `DynarecSkipMappedCode=yes` is back: with all code compiled it stalled
+  in some builds (JPCSP). This supersedes the removal noted above.
+
 **Graphics / usability (Daedalus bugs found while testing)**
 - Zelda OoT/MM dialogue text: stale glyphs from the previous message (font slots reused, texture checks off on PSP).
   Zelda 4-bit textures are re-hashed on every use. Verified in PPSSPP with a scripted playthrough to the
