@@ -8,6 +8,14 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   7. The cache code does nothing on a first run (checked by logging), so this looks like a build/layout-sensitive
   latent bug, possibly the TLB-mapped code problem v9 worked around with DynarecSkipMappedCode (test inconclusive).
   Resolve before releasing anything built on the cache fix.
+  Narrowed down (same binary, roms.ini only): still stalls with PatchesEnabled=no or MemoryAccessOptimisation=no;
+  does not stall with DynarecSkipMappedCode=yes, so it needs compiled TLB-mapped code. The workaround roughly halves
+  speed in JPCSP (2048 VIs in ~150 s against ~81 s for a healthy build). Proper fix: invalidate fragments when the
+  TLB mapping changes. Note: an earlier attempt at exactly that (results/day2-tlb-*.patch) did NOT stop the
+  stall then, and bisection blamed compiled FPU code, so staleness is probably not the whole story.
+- Workaround restored (not yet released): roms.ini DynarecSkipMappedCode=yes for the Conker entries. Cache-fix build:
+  5 of 5 four-minute JPCSP runs did not stall (to ~2700-2900 VIs, intro only). A runtime-filter bisection failed
+  because the filtered build never stalled. Next idea: thread dump at the stall (day3 debug hooks).
 - 64-bit compare change, retested with clean OS caches: 8 games matched, GoldenEye still differs (shot 2, 11.9%).
 - n64-systemtest aborts with an exception storm after "64 bit with odd indices conversions (half mode)" (interpreter).
   Regression since v10 (8f09172e, Status.FR=1); v9 finishes. Trace: with FR=1 still set, execution reaches an unrelated
