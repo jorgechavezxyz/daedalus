@@ -3383,7 +3383,7 @@ inline void	CCodeGeneratorPSP::GenerateORI( EN64Reg rt, EN64Reg rs, u16 immediat
 		ORI( dst_reg, src_reg, immediate );
 		StoreRegisterLo( rt, dst_reg );
 
-#ifdef ENABLE_64BIT	//This is out of spec but seems we can always ignore copying the hi part
+#if 1	// The upper word must follow: BLTZ/BLEZ/BEQ and friends test all 64 bits
 		// If the source/dest regs are different we need to copy the high bits across
 		if(rt != rs)
 		{
@@ -3416,7 +3416,7 @@ inline void	CCodeGeneratorPSP::GenerateXORI( EN64Reg rt, EN64Reg rs, u16 immedia
 		XORI( dst_reg, src_reg, immediate );
 		StoreRegisterLo( rt, dst_reg );
 
-#ifdef ENABLE_64BIT	//This is out of spec but seems we can always ignore copying the hi part
+#if 1	// The upper word must follow: BLTZ/BLEZ/BEQ and friends test all 64 bits
 		// If the source/dest regs are different we need to copy the high bits across
 		// (if they are the same, we're xoring 0 to the top half which is essentially a NOP)
 		if(rt != rs)

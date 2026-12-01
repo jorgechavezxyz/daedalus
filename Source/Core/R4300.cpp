@@ -206,7 +206,7 @@ static void R4300_SetFPRPointers()
 {
 	for( u32 i = 0; i < 32; ++i )
 	{
-		gFPRHi[i] = gFPRModeFR ? &gFPUHi[i] : &gCPUState.FPU[i]._u32 + 1;	// FR=0: as before, FPU[i+1]
+		gFPRHi[i] = (gFPRModeFR || (i & 1)) ? &gFPUHi[i] : &gCPUState.FPU[i]._u32 + 1;	// FR=0 even: FPU[i+1]. Odd i must not spill into register i+1
 	}
 }
 
