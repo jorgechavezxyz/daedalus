@@ -3,6 +3,17 @@
 All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing since 2026-11-21 has run on a real PSP.
 
 ## Open bugs
+### Status 2026-12-01 (newest; supersedes older entries below where they differ)
+- FIXED (night-work, not published): n64-systemtest crash. In FR=0, a 64-bit write to an odd register spilled into the next one. Per
+  test (v9's log has corrupted test names, compare by test): 0 tests worse than v9, 22 better, 121 failures fewer.
+- FIXED (night-work, not published): ORI/XORI did not copy the upper word when rt != rs, so 64-bit branch tests could read stale data.
+  No visible or speed change in 5 games.
+- 64-bit BEQ/BNE/SLT still changes GoldenEye even with the ORI/XORI fix. Not included.
+- Gauntlet Legends: stops at VI 448 (code at 0xE00027xx) on v9, v12, v13, with recompiler off or on. Core TLB area?
+- Savestates: save/load works in the JPCSP recompiler (SM64, Conker); DK64 inconclusive (black shots).
+- Resident Evil 2: repaired patch in results/v10-verify/night-re2-repaired.patch, not applied. Movie frame changes
+  from noise to a garbled grey image; the whole game looks skewed with or without it.
+
 - Conker's Bad Fur Day (JPCSP recompiler) stalls around its intro in some builds. Build with the HLE cache fix: 7 of
   7 runs stalled (pc 1000117c, VIs racing); v10: 5 of 5 fine; v11 code: 8 of 8 fine; v11 plus docs only: 1 odd run in
   7. The cache code does nothing on a first run (checked by logging), so this looks like a build/layout-sensitive
