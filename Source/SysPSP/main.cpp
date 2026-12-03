@@ -335,6 +335,7 @@ extern volatile u32 gAutoloadDLCount;
 extern volatile s32 gAutoloadDLDepth;
 extern volatile u32 gAutoloadDLSelfBranchCount;
 bool gAutoloadForceInterpreter = false;
+bool gAutoloadRspLog = false;		// fourth autoload.txt line "rsplog": log every RSP task (slow)
 int gAutoloadAudioMode = -1;
 static u32 gAutoloadVbls = 0;
 static u64 gAutoloadStartTick = 0;
@@ -484,6 +485,8 @@ int main(int argc, char* argv[])
 				gAutoloadForceInterpreter = true;
 			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "audio", 5 ) == 0 )
 				gAutoloadAudioMode = 2;	// APM_ENABLED_SYNC
+			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "rsplog", 6 ) == 0 )
+				gAutoloadRspLog = true;
 			fclose( af );
 		}
 #endif

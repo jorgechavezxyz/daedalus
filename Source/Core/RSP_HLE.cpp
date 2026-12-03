@@ -24,6 +24,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <fstream>
 #ifdef DAEDALUS_AUTOLOAD
 #include <cstdio>
+extern bool gAutoloadRspLog;
 #endif
 
 // Copyright (C) 2026 jorgechavezxyz (PSP64 autoload diagnostics)
@@ -264,7 +265,7 @@ void RSP_HLE_ProcessTask()
 	OSTask * pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
 	EProcessResult	result( PR_NOT_STARTED );
 	#ifdef DAEDALUS_AUTOLOAD
-	if( FILE * f = fopen( "autoload.log", "a" ) )
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
 	{
 		fprintf( f, "rsp begin type=%08x ucode=%08x/%08x data=%08x/%08x dpc=%08x/%08x/%08x status=%08x\n",
 			pTask->t.type, pTask->t.ucode, pTask->t.ucode_size, pTask->t.data_ptr, pTask->t.data_size,
@@ -324,7 +325,7 @@ void RSP_HLE_ProcessTask()
 
 	// Started and completed. No need to change cores. [synchronously]
 	#ifdef DAEDALUS_AUTOLOAD
-	if( FILE * f = fopen( "autoload.log", "a" ) )
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
 	{
 		fprintf( f, "rsp end type=%08x result=%u\n", pTask->t.type, static_cast<u32>( result ) );
 		fclose( f );
