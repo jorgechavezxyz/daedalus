@@ -304,6 +304,7 @@ void RSP_HLE_ProcessTask()
 	OSTask * pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
 	EProcessResult	result( PR_NOT_STARTED );
 	#ifdef DAEDALUS_AUTOLOAD
+	{ extern u32 gAutoloadTasks[3]; gAutoloadTasks[ pTask->t.type == M_GFXTASK ? 0 : pTask->t.type == M_AUDTASK ? 1 : 2 ]++; }
 	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
 	{
 		fprintf( f, "rsp begin type=%08x ucode=%08x/%08x data=%08x/%08x dpc=%08x/%08x/%08x status=%08x\n",
@@ -376,6 +377,12 @@ void RSP_HLE_ProcessTask()
 
 	// Started and completed. No need to change cores. [synchronously]
 	#ifdef DAEDALUS_AUTOLOAD
+	if( pTask->t.type != M_AUDTASK )	// ring of recent non-audio tasks, dumped by the test VI log when graphics tasks stop
+	{
+		extern u32 gAutoloadTaskRing[16][4]; extern u32 gAutoloadTaskRingPos;
+		u32 * e = gAutoloadTaskRing[ gAutoloadTaskRingPos++ & 15 ];
+		e[0] = pTask->t.type; e[1] = (u32)pTask->t.ucode; e[2] = (u32)pTask->t.data_ptr; e[3] = static_cast<u32>( result );
+	}
 	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
 	{
 		fprintf( f, "rsp end type=%08x result=%u\n", pTask->t.type, static_cast<u32>( result ) );

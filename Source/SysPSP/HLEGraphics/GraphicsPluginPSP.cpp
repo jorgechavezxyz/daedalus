@@ -372,6 +372,9 @@ void CGraphicsPluginImpl::UpdateScreen()
 
 	if( current_origin != last_origin )
 	{
+#ifdef DAEDALUS_AUTOLOAD
+		extern u32 gAutoloadFlips; gAutoloadFlips++;
+#endif
 		//printf( "Flip (%08x, %08x)\n", current_origin, last_origin );
 		if( gGlobalPreferences.DisplayFramerate )
 			UpdateFramerate();

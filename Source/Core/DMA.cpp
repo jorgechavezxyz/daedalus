@@ -367,6 +367,9 @@ void DMA_PI_CopyToRDRAM()
 	u32 cart_address = cart_reg & ~1u;
 	u32 pi_length_reg = (Memory_PI_GetRegister(PI_WR_LEN_REG) & 0x00FFFFFF) + 1;
 	bool copy_succeeded = false;
+#ifdef DAEDALUS_AUTOLOAD
+	{ extern u32 gAutoloadPI[4]; gAutoloadPI[0]++; gAutoloadPI[1] += pi_length_reg; gAutoloadPI[2] = cart_reg; gAutoloadPI[3] = dram_reg; }
+#endif
 
 	// mupen64plus dma_pi_write: the PI handles the first 128 bytes differently
 	// (https://n64brew.dev/wiki/Peripheral_Interface#Unaligned_DMA_transfer): odd lengths

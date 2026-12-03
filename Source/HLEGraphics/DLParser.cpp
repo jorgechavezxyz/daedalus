@@ -228,6 +228,9 @@ static inline bool IsVertexInfoValid(u32 address, u32 size, u32 v0, u32 n)
 //*****************************************************************************
 inline void FinishRDPJob()
 {
+#ifdef DAEDALUS_AUTOLOAD
+	extern u32 gAutoloadDPIntrs; gAutoloadDPIntrs++;
+#endif
 	Memory_MI_SetRegisterBits(MI_INTR_REG, MI_INTR_DP);
 	gCPUState.AddJob(CPU_CHECK_INTERRUPTS);
 }

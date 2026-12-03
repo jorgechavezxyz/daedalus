@@ -336,6 +336,7 @@ extern volatile s32 gAutoloadDLDepth;
 extern volatile u32 gAutoloadDLSelfBranchCount;
 extern volatile u32 gAutoloadDLSelfBranchAddr;
 bool gAutoloadForceInterpreter = false;
+bool gAutoloadRamDump = false;	// fifth autoload.txt line "ramdump": write rdram_stall.bin (8MB) at a graphics stall
 bool gAutoloadRspLog = false;		// fourth autoload.txt line "rsplog": log every RSP task (slow)
 int gAutoloadAudioMode = -1;
 static u32 gAutoloadVbls = 0;
@@ -442,6 +443,12 @@ static void AutoloadDumpFramebuffer()
 	}
 	fclose( f );
 }
+u32 gAutoloadFlips = 0;		// screen flips (UpdateScreen presents) since start
+u32 gAutoloadTasks[3] = {};	// RSP tasks started: gfx, audio, other
+u32 gAutoloadTaskRing[16][4] = {};	// last non-audio tasks: type, ucode, data_ptr, result
+u32 gAutoloadTaskRingPos = 0;
+u32 gAutoloadPI[4] = {};		// PI cart->RDRAM DMAs: count, bytes, last cart address, last RDRAM address
+u32 gAutoloadDPIntrs = 0;		// DP interrupts raised (FullSync / RDP job finished)
 static void AutoloadVblCallback(void *)
 {
 	AutoloadDumpFramebuffer();
@@ -450,9 +457,30 @@ static void AutoloadVblCallback(void *)
 	u64 now; sceRtcGetCurrentTick( &now );
 	if( FILE * f = fopen( "autoload.log", "a" ) )
 	{
-		fprintf( f, "vi=%u heap_used=%uKB pc=%08x host_ms=%u vi_status=%08x origin=%08x width=%u\n", gAutoloadVbls, (u32)(mallinfo().uordblks / 1024), gCPUState.CurrentPC, (u32)((now - gAutoloadStartTick) / 1000), Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ), Memory_VI_GetRegister( VI_WIDTH_REG ) );
+		fprintf( f, "vi=%u heap_used=%uKB pc=%08x host_ms=%u vi_status=%08x origin=%08x width=%u flips=%u tasks=%u/%u/%u pi=%u/%u last=%08x->%08x\n", gAutoloadVbls, (u32)(mallinfo().uordblks / 1024), gCPUState.CurrentPC, (u32)((now - gAutoloadStartTick) / 1000), Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ), Memory_VI_GetRegister( VI_WIDTH_REG ), gAutoloadFlips, gAutoloadTasks[0], gAutoloadTasks[1], gAutoloadTasks[2], gAutoloadPI[0], gAutoloadPI[1], gAutoloadPI[2], gAutoloadPI[3] );
 		extern u32 gAutoloadAudioSig[3]; extern u32 gAutoloadAudioOps;
 		fprintf( f, "audio sig=%08x/%08x/%08x ops=%08x\n", gAutoloadAudioSig[0], gAutoloadAudioSig[1], gAutoloadAudioSig[2], gAutoloadAudioOps );
+		// Graphics tasks stopped while VIs continue: dump the recent tasks and the CPU/interface state once.
+		static u32 last_gfx = 0; static bool stall_dumped = false;
+		if( gAutoloadTasks[0] > 0 && gAutoloadTasks[0] == last_gfx && !stall_dumped )
+		{
+			stall_dumped = true;
+			if( FILE * r = gAutoloadRamDump ? fopen( "rdram_stall.bin", "wb" ) : nullptr ) { fwrite( g_pu8RamBase, 1, 8 * 1024 * 1024, r ); fclose( r ); }	// native-endian words
+			fprintf( f, "gfxstall mi_intr=%08x mi_mask=%08x sp_status=%08x dpc_status=%08x pi_status=%08x dl_suspended=%d dp_intrs=%u gfx=%u\n",
+				Memory_MI_GetRegister( MI_INTR_REG ), Memory_MI_GetRegister( MI_INTR_MASK_REG ), Memory_SP_GetRegister( SP_STATUS_REG ),
+				Memory_DPC_GetRegister( DPC_STATUS_REG ), Memory_PI_GetRegister( PI_STATUS_REG ), DLParser_IsSuspended() ? 1 : 0, gAutoloadDPIntrs, gAutoloadTasks[0] );
+			fprintf( f, "gfxstall count=%08x compare=%08x sr=%08x cause=%08x events=", gCPUState.CPUControl[C0_COUNT]._u32,
+				gCPUState.CPUControl[C0_COMPARE]._u32, gCPUState.CPUControl[C0_SR]._u32, gCPUState.CPUControl[C0_CAUSE]._u32 );
+			for( u32 i = 0; i < gCPUState.NumEvents; ++i )
+				fprintf( f, "%u:%d ", (u32)gCPUState.Events[i].mEventType, gCPUState.Events[i].mCount );
+			fprintf( f, "\n" );
+			for( u32 i = 0; i < 16; ++i )
+			{
+				const u32 * e = gAutoloadTaskRing[ ( gAutoloadTaskRingPos + i ) & 15 ];
+				fprintf( f, "gfxstall task type=%u ucode=%08x data=%08x result=%u\n", e[0], e[1], e[2], e[3] );
+			}
+		}
+		last_gfx = gAutoloadTasks[0];
 		fclose( f );
 	}
 }
@@ -495,6 +523,8 @@ int main(int argc, char* argv[])
 				gAutoloadAudioMode = 2;	// APM_ENABLED_SYNC
 			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "rsplog", 6 ) == 0 )
 				gAutoloadRspLog = true;
+			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "ramdump", 7 ) == 0 )
+				gAutoloadRamDump = true;
 			fclose( af );
 		}
 #endif
