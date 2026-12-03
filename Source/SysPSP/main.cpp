@@ -413,7 +413,9 @@ static void AutoloadDumpFramebuffer()
 	u32 bpp    = type == 2 ? 2 : 4;
 	u32 height = width <= 320 ? 240 : 480;
 	if( origin + width * height * bpp > gRamSize ) return;
-	FILE * f = fopen( "fb.ppm", "wb" );
+	char fb_name[32];
+	snprintf( fb_name, sizeof(fb_name), gAutoloadRspLog ? "fb%04u.ppm" : "fb.ppm", gAutoloadVbls );	// rsplog runs keep every dump
+	FILE * f = fopen( fb_name, "wb" );
 	if( !f ) return;
 	fprintf( f, "P6 %u %u 255\n", width, height );
 	static u8 row[1024 * 3];

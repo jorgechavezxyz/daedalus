@@ -899,6 +899,14 @@ void DLParser_SetTImg( MicroCodeCommand command )
 
 	DL_PF("    TImg Adr[0x%08x] Format[%s/%s] Width[%d] Pitch[%d]",
 		g_TI.Address, gFormatNames[g_TI.Format], gSizeNames[g_TI.Size], g_TI.Width, g_TI.GetPitch());
+#ifdef DAEDALUS_AUTOLOAD
+	extern bool gAutoloadRspLog;
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+	{
+		fprintf( f, "timg addr=%08x fmt=%u siz=%u w=%u ci=%08x\n", g_TI.Address, g_TI.Format, g_TI.Size, g_TI.Width, g_CI.Address );
+		fclose( f );
+	}
+#endif
 }
 
 //*****************************************************************************
@@ -1209,6 +1217,14 @@ void DLParser_SetCImg( MicroCodeCommand command )
 	//g_CI.Bpl		= g_CI.Width << g_CI.Size >> 1;
 
 	DL_PF("    CImg Adr[0x%08x] Format[%s] Size[%s] Width[%d]", g_CI.Address, gFormatNames[ g_CI.Format ], gSizeNames[ g_CI.Size ], g_CI.Width);
+#ifdef DAEDALUS_AUTOLOAD
+	extern bool gAutoloadRspLog;
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+	{
+		fprintf( f, "cimg addr=%08x fmt=%u siz=%u w=%u vi_origin=%08x\n", g_CI.Address, g_CI.Format, g_CI.Size, g_CI.Width, Memory_VI_GetRegister( VI_ORIGIN_REG ) );
+		fclose( f );
+	}
+#endif
 }
 
 //*****************************************************************************
