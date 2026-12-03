@@ -14,17 +14,29 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
+import os
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 
 ROOT = Path.home() / "Documents/daedalus-port"
 TEMPLATE = ROOT / "ppsspp-run/DaedalusX64"
 PPSSPP = Path("/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL")
 PNG_DIFF = Path(__file__).with_name("png_diff.py")
-# Interpreter runs reach roughly VI 400-1300 in 45 s; keep every capture reachable.
-SHOT_VIS = (120, 240, 360, 480, 600)
+USER_PPSSPP_SYSTEM = Path.home() / ".config/ppsspp/PSP/SYSTEM"
+# Quick tier: one game per major graphics/audio path, used on every change.
+QUICK_GAMES = ("SM64", "Mario Kart 64", "Star Fox 64", "Majora's Mask", "GoldenEye")
+# PIDs of emulators this harness started; anything else running is foreign.
+OUR_PIDS: set[int] = set()
+OUR_PIDS_LOCK = threading.Lock()
+
+
+def shot_vis(seconds: int) -> tuple[int, ...]:
+    # Interpreter runs reach roughly VI 12-30 per second; keep every capture reachable.
+    return tuple(round(seconds * 2.5 * k) for k in range(1, 6))
 GAMES = [
     ("SM64", "Super Mario 64"),
     ("Mario Kart 64", "Mario Kart 64"),
@@ -59,6 +71,28 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def foreign_emulators() -> list[str]:
+    """Emulators running that this harness did not start (instant check)."""
+    found = []
+    for pattern in ("[P]PSSPPSDL", "[r]un-jpcsp"):
+        r = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+        if r.returncode not in (0, 1):
+            return [f"process check failed ({pattern}): {r.stderr.strip()}"]
+        with OUR_PIDS_LOCK:
+            found += [f"{pattern} pid {pid}" for pid in r.stdout.split() if int(pid) not in OUR_PIDS]
+    return found
+
+
+def private_home(base: Path) -> Path:
+    """A HOME with a copy of the user's PPSSPP settings, so instances never share or rewrite the real config."""
+    system = base / ".config/ppsspp/PSP/SYSTEM"
+    system.mkdir(parents=True, exist_ok=True)
+    for name in ("ppsspp.ini", "controls.ini"):
+        if (USER_PPSSPP_SYSTEM / name).is_file():
+            shutil.copy2(USER_PPSSPP_SYSTEM / name, system / name)
+    return base
+
+
 def idle_check() -> bool:
     # The bracketed patterns avoid matching this check's own command line.
     for pattern in ("[P]PSSPPSDL", "[r]un-jpcsp"):
@@ -79,7 +113,7 @@ def idle_check() -> bool:
     return True
 
 
-def stage(template: Path, target: Path, eboot: Path, rom: Path) -> None:
+def stage(template: Path, target: Path, eboot: Path, rom: Path, shots: tuple[int, ...]) -> None:
     shutil.copytree(template, target, ignore=shutil.ignore_patterns(
         "EBOOT.PBP", "*.prx", "autoload*", "*.log", "fb.ppm", "frag.bin", "ScreenShots", "DisplayLists",
         "Roms", "Lib"))  # never copy the ROM library (Lib holds symlinks that copytree would expand)
@@ -100,19 +134,22 @@ def stage(template: Path, target: Path, eboot: Path, rom: Path) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     (target / "autoload.txt").write_text(f"Roms/{rom.name}\ninterp\naudio\n", encoding="utf-8")
     (target / "autoload_input.txt").write_text(
-        "".join(f"{vi} {vi} SHOT\n" for vi in SHOT_VIS),
+        "".join(f"{vi} {vi} SHOT\n" for vi in shots),
         encoding="utf-8")
 
 
-def run_case(eboot: Path, rom: Path, out: Path, seconds: int) -> dict[str, object]:
+def run_case(eboot: Path, rom: Path, out: Path, seconds: int, shots_vi: tuple[int, ...]) -> dict[str, object]:
     out.mkdir(parents=True, exist_ok=True)
     run_dir = out / "run" / "DaedalusX64"
-    stage(TEMPLATE, run_dir, eboot, rom)
+    stage(TEMPLATE, run_dir, eboot, rom, shots_vi)
+    env = dict(os.environ, HOME=str(private_home(out / "home")))
     log_path = out / "ppsspp.log"
     start = time.monotonic()
     with log_path.open("wb") as log:
-        proc = subprocess.Popen([str(PPSSPP), str(run_dir / "EBOOT.PBP")], cwd=run_dir,
+        proc = subprocess.Popen([str(PPSSPP), str(run_dir / "EBOOT.PBP")], cwd=run_dir, env=env,
                                 stdout=log, stderr=subprocess.STDOUT)
+        with OUR_PIDS_LOCK:
+            OUR_PIDS.add(proc.pid)
         try:
             proc.wait(timeout=seconds)
             elapsed = time.monotonic() - start
@@ -126,6 +163,8 @@ def run_case(eboot: Path, rom: Path, out: Path, seconds: int) -> dict[str, objec
                 proc.kill()
                 proc.wait()
             status = "duration-complete"
+        with OUR_PIDS_LOCK:
+            OUR_PIDS.discard(proc.pid)
     elapsed = time.monotonic() - start
     # Drop the staged ROM copy so a full suite does not fill the disk.
     shutil.rmtree(run_dir / "Roms", ignore_errors=True)
@@ -157,12 +196,22 @@ def main() -> int:
     ap.add_argument("eboot_a", type=Path)
     ap.add_argument("eboot_b", type=Path)
     ap.add_argument("outdir", type=Path)
-    ap.add_argument("--seconds", type=int, default=45)
+    ap.add_argument("--seconds", type=int, help="run length per build/game (default 45, or 30 with --quick)")
+    ap.add_argument("--quick", action="store_true", help="quick tier: " + ", ".join(QUICK_GAMES) + " at 30 s")
+    ap.add_argument("--jobs", type=int, default=4,
+                    help="emulators at once (default 4). Each game runs A and B together; 1 = A then B, one at a time")
     ap.add_argument("--game", action="append", choices=[label for label, _ in GAMES],
                     help="run only this fixed-suite game (repeat to select several); default is all 15")
     ap.add_argument("--allow-missing", action="store_true", help="record unavailable suite ROMs as SKIP and run available games")
     ap.add_argument("--preflight", action="store_true", help="write a readiness report without starting an emulator")
     args = ap.parse_args()
+    if args.quick and not args.game:
+        args.game = list(QUICK_GAMES)
+    if args.seconds is None:
+        args.seconds = 30 if args.quick else 45
+    if args.jobs < 1:
+        ap.error("--jobs must be at least 1")
+    shots_vi = shot_vis(args.seconds)
     a, b = args.eboot_a.expanduser().resolve(), args.eboot_b.expanduser().resolve()
     out = args.outdir.expanduser().resolve()
     errors = []
@@ -182,7 +231,7 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 2
     out.mkdir(parents=True, exist_ok=True)
-    scope = ("targeted: " + ", ".join(label for label, _ in found)) if args.game else "full fixed suite (15 games)"
+    scope = ("quick tier: " + ", ".join(label for label, _ in found)) if args.quick else ("targeted: " + ", ".join(label for label, _ in found)) if args.game else "full fixed suite (15 games)"
     if args.preflight:
         report = ["# PSP64 regression preflight", "", f"Suite scope: {scope}", f"Build A: `{a}`", f"Build B: `{b}`", "",
                   "| Game | Local ROM |", "|---|---|"]
@@ -196,21 +245,35 @@ def main() -> int:
         return 0 if not missing else 1
     if not args.preflight and not idle_check():
         return 3
-    rows = []
-    for label, rom in found:
+    blocked = threading.Event()
+
+    def compare(label: str, rom: Path | None) -> tuple:
         if rom is None:
-            rows.append((label, "SKIP", "ROM unavailable", "—", "—", "—", "—"))
-            continue
+            return (label, "SKIP", "ROM unavailable", "—", "—", "—", "—")
+        # Instant check before each launch: refuse if another session's emulator appeared.
+        foreign = foreign_emulators()
+        if foreign:  # a sibling run may be between Popen and registering its PID
+            time.sleep(1)
+            foreign = foreign_emulators()
+        if foreign or blocked.is_set():
+            blocked.set()
+            return (label, "BLOCKED", "foreign emulator running: " + (", ".join(foreign) or "earlier block"), "—", "—", "—", "—")
         game_dir = out / re.sub(r"[^A-Za-z0-9_-]+", "_", label)
-        ares = run_case(a, rom, game_dir / "A", args.seconds)
-        # Re-check exclusivity between emulator instances.
-        if not idle_check():
-            rows.append((label, "BLOCKED", "emulator state could not be verified", "—", "—", "—", "—"))
-            break
-        bres = run_case(b, rom, game_dir / "B", args.seconds)
+        if args.jobs == 1:
+            ares = run_case(a, rom, game_dir / "A", args.seconds, shots_vi)
+            if foreign_emulators():
+                blocked.set()
+                return (label, "BLOCKED", "foreign emulator appeared between A and B", "—", "—", "—", "—")
+            bres = run_case(b, rom, game_dir / "B", args.seconds, shots_vi)
+        else:
+            # A and B run at the same time so both see the same host load.
+            with ThreadPoolExecutor(2) as pair:
+                fa = pair.submit(run_case, a, rom, game_dir / "A", args.seconds, shots_vi)
+                fb = pair.submit(run_case, b, rom, game_dir / "B", args.seconds, shots_vi)
+                ares, bres = fa.result(), fb.result()
         shot_diffs = []
-        shots_aligned = (len(ares["shots"]) == len(bres["shots"]) == 5 and
-                         len(ares["shot_triggers"]) == len(bres["shot_triggers"]) == 5 and
+        shots_aligned = (len(ares["shots"]) == len(bres["shots"]) == len(shots_vi) and
+                         len(ares["shot_triggers"]) == len(bres["shot_triggers"]) == len(shots_vi) and
                          [x[0] for x in ares["shot_triggers"]] == [x[0] for x in bres["shot_triggers"]] and
                          all(abs(x[1] - y[1]) <= 16 for x, y in zip(ares["shot_triggers"], bres["shot_triggers"])))
         if shots_aligned:
@@ -220,7 +283,7 @@ def main() -> int:
         else:
             shot_diffs.append(f"unaligned captures: files {len(ares['shots'])}/{len(bres['shots'])}, triggers {ares['shot_triggers']}/{bres['shot_triggers']}")
         parsed = [re.search(r"mean_abs=([0-9.]+) changed=([0-9.]+)%", d) for d in shot_diffs]
-        screenshot_ok = shots_aligned and len(parsed) == 5 and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
+        screenshot_ok = shots_aligned and len(parsed) == len(shots_vi) and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
         common_vis = sorted(set(vi for vi, _ in ares["milestones"]) & set(vi for vi, _ in bres["milestones"]))
         common_vi = common_vis[-1] if common_vis else None
         host_a = next((ms for vi, ms in reversed(ares["milestones"]) if vi == common_vi), None)
@@ -244,9 +307,16 @@ def main() -> int:
                   f"common VI: {common_vi}; host ms A/B there: {host_a} / {host_b}; B/A elapsed ratio: {host_ratio}; "
                   f"audio hash: {'same' if audio_ok else 'diff/unavailable'}; "
                   f"save files: {len(ares['save_hashes'])}/{len(bres['save_hashes'])}; saves: {'same' if saves_ok else 'diff'}")
-        rows.append((label, status, detail, f"{ares['last_vi']} / {bres['last_vi']}", f"{ares['host_ms']} / {bres['host_ms']} ms", f"{ares['seconds']} / {bres['seconds']} s", f"{ares['status']} / {bres['status']}"))
+        return (label, status, detail, f"{ares['last_vi']} / {bres['last_vi']}", f"{ares['host_ms']} / {bres['host_ms']} ms", f"{ares['seconds']} / {bres['seconds']} s", f"{ares['status']} / {bres['status']}")
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max(1, args.jobs // 2)) as pool:
+        rows = list(pool.map(lambda item: compare(*item), found))
+    total_minutes = (time.monotonic() - started) / 60
+
     report = ["# PSP64 paired regression report", "", f"Suite scope: {scope}  ", f"Build A: `{a}`  ", f"Build B: `{b}`  ",
-              f"Backend: PPSSPP interpreter; run duration target: {args.seconds}s per build/game.", "",
+              f"Backend: PPSSPP interpreter; run duration target: {args.seconds}s per build/game; screenshots at VI {', '.join(map(str, shots_vi))}.  ",
+              f"Emulators at once: {args.jobs} ({'A then B' if args.jobs == 1 else 'A and B of each game run together'}); total time {total_minutes:.1f} min.", "",
               "| Game | Result | VI A/B | host_ms A/B | wall seconds A/B | run status A/B | Notes |",
               "|---|---|---:|---:|---:|---|---|"]
     report += [f"| {name} | {status} | {vi} | {host} | {wall} | {run} | {note.replace('|','/')} |" for name, status, note, vi, host, wall, run in rows]
