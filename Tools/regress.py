@@ -23,6 +23,8 @@ ROOT = Path.home() / "Documents/daedalus-port"
 TEMPLATE = ROOT / "ppsspp-run/DaedalusX64"
 PPSSPP = Path("/Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL")
 PNG_DIFF = Path(__file__).with_name("png_diff.py")
+# Interpreter runs reach roughly VI 400-1300 in 45 s; keep every capture reachable.
+SHOT_VIS = (120, 240, 360, 480, 600)
 GAMES = [
     ("SM64", "Super Mario 64"),
     ("Mario Kart 64", "Mario Kart 64"),
@@ -79,8 +81,11 @@ def idle_check() -> bool:
 
 def stage(template: Path, target: Path, eboot: Path, rom: Path) -> None:
     shutil.copytree(template, target, ignore=shutil.ignore_patterns(
-        "EBOOT.PBP", "autoload*", "*.log", "fb.ppm", "frag.bin", "ScreenShots", "DisplayLists"))
+        "EBOOT.PBP", "*.prx", "autoload*", "*.log", "fb.ppm", "frag.bin", "ScreenShots", "DisplayLists",
+        "Roms", "Lib"))  # never copy the ROM library (Lib holds symlinks that copytree would expand)
     shutil.copy2(eboot, target / "EBOOT.PBP")
+    for prx in eboot.parent.glob("*.prx"):
+        shutil.copy2(prx, target / prx.name)
     # Keep a test-specific ROM directory so identical filenames can be used
     # without mutating the user's shared ROM folders.
     (target / "Roms").mkdir(exist_ok=True)
@@ -93,9 +98,9 @@ def stage(template: Path, target: Path, eboot: Path, rom: Path) -> None:
     if cache.exists():
         shutil.rmtree(cache)
     cache.mkdir(parents=True, exist_ok=True)
-    (target / "autoload.txt").write_text(f"Roms/{rom.name}\ninterp\n", encoding="utf-8")
+    (target / "autoload.txt").write_text(f"Roms/{rom.name}\ninterp\naudio\n", encoding="utf-8")
     (target / "autoload_input.txt").write_text(
-        "300 300 SHOT\n600 600 SHOT\n900 900 SHOT\n1200 1200 SHOT\n1500 1500 SHOT\n",
+        "".join(f"{vi} {vi} SHOT\n" for vi in SHOT_VIS),
         encoding="utf-8")
 
 
@@ -122,6 +127,8 @@ def run_case(eboot: Path, rom: Path, out: Path, seconds: int) -> dict[str, objec
                 proc.wait()
             status = "duration-complete"
     elapsed = time.monotonic() - start
+    # Drop the staged ROM copy so a full suite does not fill the disk.
+    shutil.rmtree(run_dir / "Roms", ignore_errors=True)
     autolog = (run_dir / "autoload.log").read_text(errors="replace") if (run_dir / "autoload.log").exists() else ""
     vis = [(int(vi), int(ms)) for vi, ms in re.findall(r"^vi=(\d+).*?host_ms=(\d+)", autolog, flags=re.M)]
     shots_root = run_dir / "ScreenShots"
