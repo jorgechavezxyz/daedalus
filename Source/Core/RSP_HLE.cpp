@@ -22,6 +22,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Utility/BenchTimers.h"
 #include <cstring> 
 #include <fstream>
+#ifdef DAEDALUS_AUTOLOAD
+#include <cstdio>
+#endif
+
+// Copyright (C) 2026 jorgechavezxyz (PSP64 autoload diagnostics)
 
 #include "Core/RSP_HLE.h"
 
@@ -258,6 +263,16 @@ void RSP_HLE_ProcessTask()
 {
 	OSTask * pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
 	EProcessResult	result( PR_NOT_STARTED );
+	#ifdef DAEDALUS_AUTOLOAD
+	if( FILE * f = fopen( "autoload.log", "a" ) )
+	{
+		fprintf( f, "rsp begin type=%08x ucode=%08x/%08x data=%08x/%08x dpc=%08x/%08x/%08x status=%08x\n",
+			pTask->t.type, pTask->t.ucode, pTask->t.ucode_size, pTask->t.data_ptr, pTask->t.data_size,
+			Memory_DPC_GetRegister( DPC_START_REG ), Memory_DPC_GetRegister( DPC_CURRENT_REG ),
+			Memory_DPC_GetRegister( DPC_END_REG ), Memory_DPC_GetRegister( DPC_STATUS_REG ) );
+		fclose( f );
+	}
+	#endif
 
 	// non task
 	if(pTask->t.ucode_boot_size > 0x1000)
@@ -308,6 +323,13 @@ void RSP_HLE_ProcessTask()
 	}
 
 	// Started and completed. No need to change cores. [synchronously]
+	#ifdef DAEDALUS_AUTOLOAD
+	if( FILE * f = fopen( "autoload.log", "a" ) )
+	{
+		fprintf( f, "rsp end type=%08x result=%u\n", pTask->t.type, static_cast<u32>( result ) );
+		fclose( f );
+	}
+	#endif
 	if( result == PR_COMPLETED )
 	{
 		// Like mupen64plus do_SP_Task, the RSP looks busy for a while after the task ran:

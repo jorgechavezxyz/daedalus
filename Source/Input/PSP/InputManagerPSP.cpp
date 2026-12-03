@@ -400,6 +400,7 @@ void IInputManager::SwapJoyStick(OSContPad *pPad, SceCtrlData *pad)
 //
 //*****************************************************************************
 #ifdef DAEDALUS_AUTOLOAD
+// Copyright (C) 2026 jorgechavezxyz (PSP64 regression capture diagnostics)
 // Testing aid: scripted controller input for PPSSPP runs. autoload_input.txt lines:
 //   <from_vi> <to_vi> [A] [B] [Z] [START] [UP] [DOWN] [LEFT] [RIGHT] [L] [R] [CU] [CD] [CL] [CR] [X=n] [Y=n] [SHOT]
 // Buttons/stick are held for VIs in [from_vi, to_vi]; SHOT takes a screenshot at from_vi.
@@ -459,7 +460,16 @@ void AutoloadApplyInputScript( OSContPad & pad )
 	for( SScriptLine & l : gInputScript )
 	{
 		// One-shot actions fire on the first poll at or after from_vi (games don't poll every VI)
-		if( vi >= l.from && l.shot && !l.shot_done ) { gTakeScreenshot = true; l.shot_done = true; }
+		if( vi >= l.from && l.shot && !l.shot_done )
+		{
+			gTakeScreenshot = true;
+			l.shot_done = true;
+			if( FILE * f = fopen( "autoload.log", "a" ) )
+			{
+				fprintf( f, "shot requested_vi=%u triggered_vi=%u\n", l.from, vi );
+				fclose( f );
+			}
+		}
 		if( vi < l.from || vi > l.to ) continue;
 		pad.button |= l.buttons;
 		if( l.has_stick ) { pad.stick_x = l.x; pad.stick_y = l.y; }

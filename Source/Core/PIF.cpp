@@ -89,6 +89,9 @@ area assignment does not change. After Tx/RxData assignment, this flag is reset 
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <cstdio>
+
+// Copyright (C) 2026 jorgechavezxyz (PSP64 PIF diagnostics)
 
 #include "Base/Types.h"
 
@@ -119,10 +122,9 @@ area assignment does not change. After Tx/RxData assignment, this flag is reset 
 	#define DPF_PIF(...) \
     do { \
         if (mDebugFile.is_open()) { \
-            std::ostringstream oss; \
-            oss << __VA_ARGS__; \
-            oss << std::endl; \
-            mDebugFile << oss.str(); \
+            char debug_line[1024]; \
+            std::snprintf(debug_line, sizeof(debug_line), __VA_ARGS__); \
+            mDebugFile << debug_line << std::endl; \
         } \
     } while (false)
 #else
@@ -543,7 +545,7 @@ bool	IController::ProcessController(u8 *cmd, u32 channel )
 
 	case CONT_READ_MEMPACK:
 		#ifdef DAEDALUS_DEBUG_PIF
-		DPF_PIF("Controller: Command is READ_MEMPACK");
+		DPF_PIF("Controller %u: Command is READ_MEMPACK", channel);
 		#endif
 		if (has_rumblepak[channel])
 			CommandReadRumblePack(cmd);
@@ -553,7 +555,7 @@ bool	IController::ProcessController(u8 *cmd, u32 channel )
 
 	case CONT_WRITE_MEMPACK:
 		#ifdef DAEDALUS_DEBUG_PIF
-		DPF_PIF("Controller #%ld: Command is WRITE_MEMPACK", channel);
+		DPF_PIF("Controller %u: Command is WRITE_MEMPACK", channel);
 		#endif
 		if (has_rumblepak[channel])
 			CommandWriteRumblePack(channel, cmd);
@@ -687,6 +689,17 @@ void	IController::CommandReadMemPack(u32 channel, u8 *cmd)
 	}
 
 	cmd[37] = CalculateDataCrc(data);
+	DPF_PIF("READ_MEMPACK ch=%u addr=%04x crc=%02x", channel, addr, cmd[37]);
+	#ifdef DAEDALUS_DEBUG_PIF
+	if( addr == 0x0020 )
+	{
+		char id_line[ 128 ];
+		int used = std::snprintf( id_line, sizeof(id_line), "MEMPAK_ID" );
+		for( u32 i = 0; i < 32 && used > 0 && static_cast<size_t>(used) < sizeof(id_line); ++i )
+			used += std::snprintf( id_line + used, sizeof(id_line) - used, " %02x", data[i] );
+		DPF_PIF("%s", id_line);
+	}
+	#endif
 }
 
 
@@ -705,6 +718,7 @@ void	IController::CommandWriteMemPack(u32 channel, u8 *cmd)
 	}
 
 	cmd[37] = CalculateDataCrc(data);
+	DPF_PIF("WRITE_MEMPACK ch=%u addr=%04x crc=%02x", channel, addr, cmd[37]);
 }
 
 

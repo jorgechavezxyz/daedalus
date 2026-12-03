@@ -327,18 +327,68 @@ void HandleEndOfFrame()
 
 
 #ifdef DAEDALUS_AUTOLOAD
+extern volatile u32 gAutoloadDLPC;
+extern volatile u32 gAutoloadDLCmd0;
+extern volatile u32 gAutoloadDLCmd1;
+extern volatile u32 gAutoloadDLCount;
+extern volatile s32 gAutoloadDLDepth;
+extern volatile u32 gAutoloadDLSelfBranchCount;
 bool gAutoloadForceInterpreter = false;
 int gAutoloadAudioMode = -1;
 static u32 gAutoloadVbls = 0;
 static u64 gAutoloadStartTick = 0;
 static int AutoloadWatchdog(SceSize, void *)
 {
+	u32 last_pc = 0;
+	u32 repeated_pc = 0;
+	u32 last_vi = 0;
+	u32 stalled_vi_samples = 0;
+	bool dumped_stall_state = false;
 	for(;;)
 	{
 		sceKernelDelayThread( 2000000 );
+		const u32 pc = gCPUState.CurrentPC;
+		const u32 vi = gAutoloadVbls;
+		if( pc == last_pc ) ++repeated_pc;
+		else { last_pc = pc; repeated_pc = 0; }
+		if( vi == last_vi ) ++stalled_vi_samples;
+		else { last_vi = vi; stalled_vi_samples = 0; }
 		if( FILE * f = fopen( "autoload.log", "a" ) )
 		{
-			fprintf( f, "wd pc=%08x count=%08x vis=%u\n", gCPUState.CurrentPC, gCPUState.CPUControl[C0_COUNT]._u32, gAutoloadVbls );
+			fprintf( f, "wd pc=%08x count=%08x vis=%u\n", pc, gCPUState.CPUControl[C0_COUNT]._u32, vi );
+			// Capture any sustained post-boot VI stall, even when the CPU spins
+			// through a multi-PC poll loop rather than one fixed instruction.
+			if( !dumped_stall_state && vi >= 256 && stalled_vi_samples >= 3 )
+			{
+				fprintf( f, "stall reason=vi-stalled samples=%u pc=%08x repeated_pc=%u status=%08x cause=%08x epc=%08x badvaddr=%08x\n",
+					stalled_vi_samples, pc, repeated_pc,
+					gCPUState.CPUControl[12]._u32, gCPUState.CPUControl[13]._u32,
+					gCPUState.CPUControl[14]._u32, gCPUState.CPUControl[8]._u32 );
+				fprintf( f, "devices sp_status=%08x mi_intr=%08x vi=%08x/%08x/%08x dpc=%08x self_branch_count=%u stufftodo=%08x events=%u\n",
+					Memory_SP_GetRegister( SP_STATUS_REG ), Memory_MI_GetRegister( MI_INTR_REG ),
+					Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ),
+					Memory_VI_GetRegister( VI_WIDTH_REG ), Memory_DPC_GetRegister( DPC_STATUS_REG ),
+					gAutoloadDLSelfBranchCount, gCPUState.StuffToDo, gCPUState.NumEvents );
+				for( u32 i = 0; i < gCPUState.NumEvents; ++i )
+					fprintf( f, "event index=%u type=%u count=%d\n", i,
+						static_cast<u32>( gCPUState.Events[i].mEventType ), gCPUState.Events[i].mCount );
+				for( u32 i = 0; i < 32; i += 4 )
+					fprintf( f, "gpr r%u=%08x%08x r%u=%08x%08x r%u=%08x%08x r%u=%08x%08x\n",
+						i, gCPUState.CPU[i]._u32_1, gCPUState.CPU[i]._u32_0,
+						i+1, gCPUState.CPU[i+1]._u32_1, gCPUState.CPU[i+1]._u32_0,
+						i+2, gCPUState.CPU[i+2]._u32_1, gCPUState.CPU[i+2]._u32_0,
+						i+3, gCPUState.CPU[i+3]._u32_1, gCPUState.CPU[i+3]._u32_0 );
+				for( u32 address = pc - 16; address <= pc + 16; address += 4 )
+				{
+					const u32 physical = address & 0x007FFFFC;
+					fprintf( f, "code pc=%08x word=%08x\n", address,
+						*reinterpret_cast<const u32 *>( g_pu8RamBase + physical ) );
+				}
+				fprintf( f, "dl pc=%08x cmd=%08x/%08x count=%u depth=%d\n",
+					gAutoloadDLPC, gAutoloadDLCmd0, gAutoloadDLCmd1,
+					gAutoloadDLCount, gAutoloadDLDepth );
+				dumped_stall_state = true;
+			}
 			fclose( f );
 		}
 	}

@@ -164,6 +164,15 @@ static RDP_GeometryMode gGeometryMode;
 static DList			gDlistStack;
 static s32				gDlistStackPointer = -1;
 static u32				gRDPHalf1 = 0;
+// Copyright (C) 2026 jorgechavezxyz (PSP64 autoload display-list diagnostics)
+#ifdef DAEDALUS_AUTOLOAD
+volatile u32 gAutoloadDLPC = 0;
+volatile u32 gAutoloadDLCmd0 = 0;
+volatile u32 gAutoloadDLCmd1 = 0;
+volatile u32 gAutoloadDLCount = 0;
+volatile s32 gAutoloadDLDepth = -1;
+volatile u32 gAutoloadDLSelfBranchCount = 0;
+#endif
 
        SImageDescriptor g_TI = { G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0 };
 static SImageDescriptor g_CI = { G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0 };
@@ -424,6 +433,13 @@ static u32 DLParser_ProcessDList(u32 instruction_limit)
 	{
 		if (!DLParser_FetchNextCommand( &command ))
 			break;
+		#ifdef DAEDALUS_AUTOLOAD
+		gAutoloadDLPC = gDlistStack.address[gDlistStackPointer] - 8;
+		gAutoloadDLCmd0 = command.inst.cmd0;
+		gAutoloadDLCmd1 = command.inst.cmd1;
+		gAutoloadDLCount = current_instruction_count;
+		gAutoloadDLDepth = gDlistStackPointer;
+		#endif
 
 		DL_BEGIN_INSTR(current_instruction_count, command.inst.cmd0, command.inst.cmd1, gDlistStackPointer, gUcodeName[command.inst.cmd]);
 
