@@ -272,10 +272,16 @@ def main() -> int:
                 fb = pair.submit(run_case, b, rom, game_dir / "B", args.seconds, shots_vi)
                 ares, bres = fa.result(), fb.result()
         shot_diffs = []
-        shots_aligned = (len(ares["shots"]) == len(bres["shots"]) == len(shots_vi) and
-                         len(ares["shot_triggers"]) == len(bres["shot_triggers"]) == len(shots_vi) and
-                         [x[0] for x in ares["shot_triggers"]] == [x[0] for x in bres["shot_triggers"]] and
-                         all(abs(x[1] - y[1]) <= 16 for x, y in zip(ares["shot_triggers"], bres["shot_triggers"])))
+        # Shots fire on the game's next controller poll, so requests made before the game
+        # polls collapse into one capture. Align on the captures that actually happened.
+        trig_a = sorted({t for _, t in ares["shot_triggers"]})
+        trig_b = sorted({t for _, t in bres["shot_triggers"]})
+        # A capture requested while the previous one is still being written is dropped, so
+        # the file count can be below the trigger count; it is the same on both sides when
+        # the triggers match.
+        shots_aligned = (len(trig_a) == len(trig_b) >= 1 and
+                         all(abs(x - y) <= 16 for x, y in zip(trig_a, trig_b)) and
+                         len(ares["shots"]) == len(bres["shots"]) >= 1)
         if shots_aligned:
             for x, y in zip(ares["shots"], bres["shots"]):
                 cmp = subprocess.run([sys.executable, str(PNG_DIFF), str(x), str(y)], capture_output=True, text=True)
@@ -283,15 +289,17 @@ def main() -> int:
         else:
             shot_diffs.append(f"unaligned captures: files {len(ares['shots'])}/{len(bres['shots'])}, triggers {ares['shot_triggers']}/{bres['shot_triggers']}")
         parsed = [re.search(r"mean_abs=([0-9.]+) changed=([0-9.]+)%", d) for d in shot_diffs]
-        screenshot_ok = shots_aligned and len(parsed) == len(shots_vi) and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
+        screenshot_ok = shots_aligned and len(parsed) == len(ares["shots"]) and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
         common_vis = sorted(set(vi for vi, _ in ares["milestones"]) & set(vi for vi, _ in bres["milestones"]))
         common_vi = common_vis[-1] if common_vis else None
         host_a = next((ms for vi, ms in reversed(ares["milestones"]) if vi == common_vi), None)
         host_b = next((ms for vi, ms in reversed(bres["milestones"]) if vi == common_vi), None)
         host_ratio = (host_b / host_a) if host_a and host_b else None
         host_ok = host_ratio is not None and host_ratio <= 1.02
-        audio_ok = (ares["audio_hash"] != "unavailable" and bres["audio_hash"] != "unavailable" and
-                    ares["audio_hash"] == bres["audio_hash"])
+        # No audio task in the window on either side is "n/a", not a difference.
+        audio_state = ("n/a (no audio on either side)" if ares["audio_hash"] == bres["audio_hash"] == "unavailable" else
+                       "same" if ares["audio_hash"] == bres["audio_hash"] else "diff")
+        audio_ok = audio_state != "diff"
         saves_ok = ares["save_hashes"] == bres["save_hashes"]
         status = "PASS" if (ares["status"] == bres["status"] == "duration-complete" and
                            not ares["stalled"] and not bres["stalled"] and common_vi is not None and
@@ -305,7 +313,7 @@ def main() -> int:
                   f"stalled: {ares['stalled']}/{bres['stalled']}; "
                   f"capture triggers A/B: {ares['shot_triggers']} / {bres['shot_triggers']}; "
                   f"common VI: {common_vi}; host ms A/B there: {host_a} / {host_b}; B/A elapsed ratio: {host_ratio}; "
-                  f"audio hash: {'same' if audio_ok else 'diff/unavailable'}; "
+                  f"audio hash: {audio_state}; "
                   f"save files: {len(ares['save_hashes'])}/{len(bres['save_hashes'])}; saves: {'same' if saves_ok else 'diff'}")
         return (label, status, detail, f"{ares['last_vi']} / {bres['last_vi']}", f"{ares['host_ms']} / {bres['host_ms']} ms", f"{ares['seconds']} / {bres['seconds']} s", f"{ares['status']} / {bres['status']}")
 
