@@ -2,6 +2,7 @@ add_library(Graphics OBJECT
                     ColourValue.cpp 
                     HvqmTask.cpp
                     JpegTask.cpp
+                    RE2Task.cpp
                     PngUtil.cpp 
                     TextureTransform.cpp
             )

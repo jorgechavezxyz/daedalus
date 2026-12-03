@@ -58,10 +58,10 @@ extern void jpeg_decode_OB(OSTask *task);
 
 
 /* RE2Task.cpp + HqvmTask.cpp */
+extern void re2_resize_bilinear_task(OSTask *task);
+extern void re2_decode_video_frame_task(OSTask *task);
+extern void re2_fill_video_double_buffer_task(OSTask *task);
 extern "C" {
-	//extern void resize_bilinear_task(OSTask *task);
-	//extern void decode_video_frame_task(OSTask *task);
-	//extern void fill_video_double_buffer_task(OSTask *task);
 	extern void hvqm2_decode_sp1_task(OSTask *task);
 };
 
@@ -192,6 +192,8 @@ static u32 sum_bytes(const u8 *bytes, u32 size)
     return sum;
 }
 
+static bool RSP_HLE_VideoUcode(OSTask * task);
+
 EProcessResult RSP_HLE_Jpeg(OSTask * task)
 {
 	// most ucode_boot procedure copy 0xf80 bytes of ucode whatever the ucode_size is.
@@ -210,6 +212,9 @@ EProcessResult RSP_HLE_Jpeg(OSTask * task)
 	case 0x130de: // Ogre Battle & Buttom of the 9th background decompression
 	case 0x278b0:
         jpeg_decode_OB(task);
+		break;
+	default:
+		RSP_HLE_VideoUcode(task);
 		break;
 	}
 
@@ -258,6 +263,28 @@ EProcessResult RSP_HLE_Hvqm(OSTask * task)
 	return PR_COMPLETED;
 }
 
+// Tasks other than graphics/audio are identified by their ucode, not the task type
+// (mupen64plus-rsp-hle try_normal_task_detection): Resident Evil 2's movie ucodes.
+// Returns false if the ucode isn't one of these.
+static bool RSP_HLE_VideoUcode(OSTask * task)
+{
+	const u32 sum = sum_bytes(g_pu8RamBase + ((u32)task->t.ucode & 0x7FFFFF), 256);
+	#ifdef DAEDALUS_AUTOLOAD
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+	{
+		fprintf( f, "rsp ucode-sum type=%u sum=%04x\n", task->t.type, sum );
+		fclose( f );
+	}
+	#endif
+	switch (sum)
+	{
+	case 0x450f: re2_resize_bilinear_task(task); return true;
+	case 0x3b44: re2_decode_video_frame_task(task); return true;
+	case 0x3d84: re2_fill_video_double_buffer_task(task); return true;
+	}
+	return false;
+}
+
 void RSP_HLE_Reset()
 {}
 
@@ -303,6 +330,12 @@ void RSP_HLE_ProcessTask()
 			{
 				return;
 			}
+			// Resident Evil 2 sends its movie resize ucode as a graphics task
+			if (RSP_HLE_VideoUcode(pTask))
+			{
+				result = PR_COMPLETED;
+				break;
+			}
 			{ BENCH_SCOPE( BENCH_GFX ); result = RSP_HLE_Graphics(); }
 			if( DLParser_IsSuspended() )
 				result = PR_STARTED;	// RSP stays busy until the list is released (see RSP_HLE_PollSuspended)
@@ -315,11 +348,14 @@ void RSP_HLE_ProcessTask()
 		case M_VIDTASK:
 			// Can't handle, but signal completion so the game doesn't wait forever
 			// (mupen64plus-rsp-hle unknown_task sends TASKDONE).
+			RSP_HLE_VideoUcode(pTask);
 			result = PR_COMPLETED;
 			break;
 
 		case M_FBTASK:
-			result = RSP_HLE_Hvqm(pTask);
+			if (!RSP_HLE_VideoUcode(pTask))
+				RSP_HLE_Hvqm(pTask);
+			result = PR_COMPLETED;
 			break;
 
 		case M_JPGTASK:
@@ -333,6 +369,7 @@ void RSP_HLE_ProcessTask()
 			//	RDP_DumpRSPCode("unkcode", 0xDEAFF00D, (u32*)(g_pu8RamBase + (((u32)pTask->t.ucode)&0x00FFFFFF)),      0x04001080, 0x1000 - 0x80);//pTask->t.ucode_size);
 
 			// Unknown ucode: report it done so the game can carry on (e.g. Twintris).
+			RSP_HLE_VideoUcode(pTask);
 			result = PR_COMPLETED;
 			break;
 	}
