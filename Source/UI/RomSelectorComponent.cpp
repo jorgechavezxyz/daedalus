@@ -262,7 +262,11 @@ IRomSelectorComponent::~IRomSelectorComponent()
 }
 void	IRomSelectorComponent::AddRomDirectory(const std::filesystem::path &p_roms_dir, std::vector<SRomInfo*> & roms)
 {
-	for (const auto& entry : std::filesystem::directory_iterator(p_roms_dir))
+	// A missing folder must not end the program (first run): create it and show an empty list.
+	// Copyright (C) 2026 jorgechavezxyz (PSP64)
+	std::error_code ec;
+	std::filesystem::create_directories( p_roms_dir, ec );
+	for (const auto& entry : std::filesystem::directory_iterator(p_roms_dir, ec))
 	{
 		if (entry.is_regular_file())
 		{
