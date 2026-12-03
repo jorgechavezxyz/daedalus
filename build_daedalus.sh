@@ -2,7 +2,7 @@
 
 PROC_NR=$(getconf _NPROCESSORS_ONLN)
 
-## This file is the standard way of building Daedalus, you may build manually using cmake but your milage may vary on certain platforms.
+## Legacy build entry point for PSP64 and the other supported platform toolchains.
 
 #Clear last build
 rm -r build 

@@ -7,7 +7,7 @@ target_include_directories(SysGL PUBLIC ${GLEW_INCLUDE_DIRS})
 target_include_directories(SysGL PUBLIC ${SDL2_INCLUDE_DIRS})
 target_include_directories(SysGL PUBLIC ${SDL2_TTF_INCLUDE_DIRS})
 
-install(FILES ${PROJECT_SOURCE_DIR}/Source/SysGL/HLEGraphics/n64.psh DESTINATION DaedalusX64)
+install(FILES ${PROJECT_SOURCE_DIR}/Source/SysGL/HLEGraphics/n64.psh DESTINATION PSP64)
 
 if(DAEDALUS_PROFILE_GRAPHICS_GL)
 target_compile_options(SysGL PRIVATE -pg)

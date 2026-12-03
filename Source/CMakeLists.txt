@@ -1,4 +1,5 @@
-	# DaedalusX64 CMake Build File 
+	# PSP64 build and packaging changes Copyright (C) 2026 jorgechavezxyz
+	# DaedalusX64 CMake Build File
 # Created and Maintained by Wally 
 # Yes right now this is a mess, hoping to simplify things further in future but please deal with it for now :)
 
@@ -306,32 +307,34 @@ add_definitions(-D_USE_MATH_DEFINES)
 	endif()
 	
 	# ---  Build ---- 
-	add_executable(daedalus ${plat_main})
+	add_executable(psp64 ${plat_main})
+	set_target_properties(psp64 PROPERTIES OUTPUT_NAME psp64)
 	
 	if(GCC_LEGACY)
-	target_link_libraries(daedalus PRIVATE ${daed_libs} ${default_libraries} ${sys_libraries} fmt::fmt)
+	target_link_libraries(psp64 PRIVATE ${daed_libs} ${default_libraries} ${sys_libraries} fmt::fmt)
 	else()
-	target_link_libraries(daedalus PRIVATE ${daed_libs} ${default_libraries} ${sys_libraries} )
+	target_link_libraries(psp64 PRIVATE ${daed_libs} ${default_libraries} ${sys_libraries} )
 	endif(GCC_LEGACY)
 	
 	# --- Post Build ---
 	## PRX Builds add about 600kb to the binary as they're not stripped at this point. Maybe we 
 	if(PSP)
 		create_pbp_file(
-			TARGET daedalus
+			TARGET psp64
 			PREVIEW_PATH NULL
 			ICON_PATH ${PROJECT_SOURCE_DIR}/Source/SysPSP/Resources/eboot_icons/icon0.png
 			BACKGROUND_PATH ${PROJECT_SOURCE_DIR}/Source/SysPSP/Resources/eboot_icons/pic1.png
-			TITLE DaedalusX64
+			TITLE "PSP64 ${PROJECT_VERSION}"
+			VERSION 1.00
 			MEMSIZE 1
 			BUILD_PRX
 			)
 	endif(PSP)
 
 	if(CTR)
-    set(APP_TITLE "DaedalusX64")
-    set(APP_DESCRIPTION "DaedalusX64 port for 3DS")
-    set(APP_AUTHOR "MasterFeizz / DaedalusX64 Team")
+	set(APP_TITLE "PSP64")
+	set(APP_DESCRIPTION "PSP64, based on DaedalusX64")
+	set(APP_AUTHOR "jorgechavezxyz")
 
     set(APP_SMDH "${PROJECT_SOURCE_DIR}/Source/SysCTR/Resources/daedalus.smdh")
     set(APP_BANNER "${PROJECT_SOURCE_DIR}/Source/SysCTR/Resources/banner.bnr")
@@ -341,20 +344,20 @@ add_definitions(-D_USE_MATH_DEFINES)
     set(APP_ROMFS_BIN "${PROJECT_SOURCE_DIR}/Source/SysCTR/Resources/romfs.bin")
 
     add_custom_command(
-		TARGET daedalus
+		TARGET psp64
 		POST_BUILD COMMAND
-		3dsxtool daedalus.elf DaedalusX64.3dsx --romfs=${APP_ROMFS_DIR} --smdh=${APP_SMDH}
+		3dsxtool psp64.elf psp64.3dsx --romfs=${APP_ROMFS_DIR} --smdh=${APP_SMDH}
        COMMENT "Calling 3dsxtool"
     )
 
     add_custom_command(
-		TARGET daedalus
+		TARGET psp64
 		POST_BUILD COMMAND
        		makerom -f cia
             -target t
             -exefslogo
-            -o ${CMAKE_CURRENT_BINARY_DIR}/DaedalusX64.cia
-            -elf daedalus.elf
+			-o ${CMAKE_CURRENT_BINARY_DIR}/psp64.cia
+			-elf psp64.elf
             -rsf ${APP_RSF}
             -banner ${APP_BANNER}
             -icon ${APP_SMDH}
@@ -365,7 +368,7 @@ add_definitions(-D_USE_MATH_DEFINES)
 endif(CTR)
 	
 	## Install and setup basic directories
-	install(DIRECTORY ${PROJECT_BINARY_DIR}/../Data/ DESTINATION DaedalusX64)
-	install(DIRECTORY DESTINATION DaedalusX64/Roms)
-	install(DIRECTORY DESTINATION DaedalusX64/SaveGames)
-	install(DIRECTORY DESTINATION DaedalusX64/SaveStates)
+	install(DIRECTORY ${PROJECT_BINARY_DIR}/../Data/ DESTINATION PSP64)
+	install(DIRECTORY DESTINATION PSP64/Roms)
+	install(DIRECTORY DESTINATION PSP64/SaveGames)
+	install(DIRECTORY DESTINATION PSP64/SaveStates)

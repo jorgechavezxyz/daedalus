@@ -2,6 +2,8 @@
 #include "InGameMenu.h"
 #include "RomSelector.h"
 
+// PSP64 installation path changes Copyright (C) 2026 jorgechavezxyz
+
 #include <3ds.h>
 #include <GL/picaGL.h>
 #include <string>
@@ -22,7 +24,7 @@
 #include "RomFile/RomFile.h"
 #include "Graphics/NativeTexture.h"
 
-#define DAEDALUS_CTR_PATH(p)	"sdmc:/3ds/DaedalusX64/" p
+#define DAEDALUS_CTR_PATH(p)	"sdmc:/3ds/PSP64/" p
 
 struct SRomInfo
 {
@@ -125,7 +127,7 @@ std::string UI::DrawRomSelector()
 		consoleInit(GFX_BOTTOM, NULL);
 
 		printf("No ROMs found!\n\n");
-		printf("Add ROMs to sdmc:/3ds/DaedalusX64/Roms\n\n\n");
+		printf("Add ROMs to sdmc:/3ds/PSP64/Roms\n\n\n");
 		printf("Press START to exit\n");
 
 		while(aptMainLoop())

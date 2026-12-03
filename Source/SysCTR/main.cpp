@@ -4,6 +4,8 @@
 #include <iostream> 
 #include <fstream> 
 
+// PSP64 log path change Copyright (C) 2026 jorgechavezxyz
+
 #include <3ds.h>
 #include <GL/picaGL.h>
 
@@ -47,7 +49,7 @@ EAudioPluginMode enable_audio = APM_ENABLED_ASYNC;
 
 void redirectOutputToLogFile(std::ofstream& logFile, std::streambuf*& coutBuf, std::streambuf*& cerrBuf) {
     // Open the log file
-    logFile.open("sdmc:/3ds/DaedalusX64/daedalus.log");
+	logFile.open("sdmc:/3ds/PSP64/psp64.log");
 
     // Check if the file opened successfully
     if (!logFile.is_open()) {

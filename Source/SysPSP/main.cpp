@@ -84,7 +84,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <SDL2/SDL.h>
 #else
 
-PSP_MODULE_INFO( DaedalusX64 1.1.9a, 0, 1, 1 );
+// PSP64 product identity changes Copyright (C) 2026 jorgechavezxyz
+PSP_MODULE_INFO( PSP64 1.0.0, 0, 1, 0 );
 PSP_MAIN_THREAD_ATTR( PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU );
 #endif
 

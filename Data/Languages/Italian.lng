@@ -1,4 +1,5 @@
 //
+// PSP64 product label update Copyright (C) 2026 jorgechavezxyz
 // Translation file for DaedalusX64
 // Language : Italiano 
 // Last Updated : 01/02/2012
@@ -172,7 +173,7 @@ f5381b95,Rimanente: --h--m
 5e53f605,Caricamento...
 5df55264,Built
 753ea645,Release
-f2b17060,DaedalusX64 Revision
+f2b17060,Versione PSP64
 636197c3, Permette di impostare i limiti(massimo e minimo) della deadzone. Su/Giu: Aumenta o diminuisce la deadzone. Left/Right: Seleziona trai 2 limiti(massimo e minimo) della deadzone per impostarli. Triangolo: Torna alle impostazioni di default. Start/X: Conferma. Select/Circle: Indietro
 000c2620,Min
 000c2302,Max

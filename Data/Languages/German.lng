@@ -1,4 +1,5 @@
 //
+// PSP64 product label update Copyright (C) 2026 jorgechavezxyz
 // Translation file for DaedalusX64
 // Language : Deutsch
 // Last Updated :11/1/2012 Deutschland/Germany
@@ -171,7 +172,7 @@ f5381b95,Uebrig: --h--m
 5e53f605,Aufladen...
 5df55264,Erstellt
 753ea645,Release
-f2b17060,DaedalusX64 Revision
+f2b17060,PSP64 Version
 636197c3,Justiere minimum und maximum Ungueltigkeitsbereich. Hoch/Unten: Erhoehen oder verrinegrn. Links/Rechts: Waehle minimum oder maximum zum Einstellen. Dreieck: Standarteinstellungen. Start/X: Bestaetigen. Select/Kreis: Abbrechen
 000c2620,Min
 000c2302,Max

@@ -1,4 +1,5 @@
 ﻿//
+// PSP64 product label update Copyright (C) 2026 jorgechavezxyz
 // Translation file for DaedalusX64
 // Language : Brazilian Portuguese (Português Brasileiro)
 // Last Updated : 22/01/2012
@@ -174,7 +175,7 @@ f5381b95,Restante: --h--m
 5e53f605,Carregando...
 5df55264,Versão 
 753ea645,Lançamento
-f2b17060,Revisão do DaedalusX64: 
+f2b17060,Versão PSP64: 
 636197c3,Ajusta as regiões máximas e mínimas da zona morta.\nCima/Baixo: Aumenta ou diminui a zona morta.\nEsquerda/Direita: Valor máximo e mínimo para ajustamento da zona morta.\nTriângulo: Valores Padrões.\nStart/X: Confirmar. Select/Círculo: Cancelar
 000c2620,Min
 000c2302,Max

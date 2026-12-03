@@ -1,3 +1,4 @@
+# PSP64 packaging changes Copyright (C) 2026 jorgechavezxyz
 add_subdirectory(Debug)
 add_subdirectory(Graphics)
 add_subdirectory(HLEGraphics)
@@ -6,12 +7,12 @@ add_subdirectory(Utility)
 
 # Create and install Plugin files
 
-install(DIRECTORY DESTINATION DaedalusX64/Plugins) 
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/PRX/MediaEngine/mediaengine.prx DESTINATION DaedalusX64/Plugins)
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/PRX/DveMgr/dvemgr.prx DESTINATION DaedalusX64/Plugins)
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}//PRX/ExceptionHandler/exception.prx DESTINATION DaedalusX64/Plugins)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/../EBOOT.PBP DESTINATION DaedalusX64)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/../daedalus.prx DESTINATION DaedalusX64) # in the CI Build this is deleted
+install(DIRECTORY DESTINATION PSP64/Plugins)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/PRX/MediaEngine/mediaengine.prx DESTINATION PSP64/Plugins)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/PRX/DveMgr/dvemgr.prx DESTINATION PSP64/Plugins)
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/PRX/ExceptionHandler/exception.prx DESTINATION PSP64/Plugins)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/../EBOOT.PBP DESTINATION PSP64)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/../psp64.prx DESTINATION PSP64) # in the CI Build this is deleted
 
 list(APPEND daed_libs)
 set(daed_libs ${daed_libs} PARENT_SCOPE)

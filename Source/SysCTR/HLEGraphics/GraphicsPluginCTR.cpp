@@ -88,7 +88,7 @@ static void	UpdateFramerate()
 	if( gFramerateFile == nullptr )
 	{
 		gFirstFrameTime = now;
-		gFramerateFile = fopen( "ux0:data/DaedalusX64/framerate.csv", "w" );
+		gFramerateFile = fopen( "ux0:data/PSP64/framerate.csv", "w" );
 	}
 	fprintf( gFramerateFile, "%d,%f\n", gTotalFrames, f32(now - gFirstFrameTime) / f32(gTicksPerSecond) );
 #endif

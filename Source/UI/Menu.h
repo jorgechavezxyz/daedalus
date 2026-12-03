@@ -5,6 +5,8 @@
 #include <string>
 #include <filesystem>
 
+// PSP64 branding changes Copyright (C) 2026 jorgechavezxyz
+
 
 // User Interface Variables
 
@@ -99,14 +101,21 @@ const char * const		LOADING_TITLE_TEXT = "Select a Slot to Load From";
 // About components
 #define MAX_PSP_MODEL 11
 
-const std::string DAEDALUS_VERSION_TEXT = "DaedalusX64";
+#ifndef PSP64_GIT_HASH
+#define PSP64_GIT_HASH "unknown"
+#endif
+const std::string DAEDALUS_VERSION_TEXT = std::string("PSP64 1.0.0 (") + PSP64_GIT_HASH + ")";
 const std::string		DATE_TEXT = "Built ";
 
-const char * const		URL_TEXT_1 = "https://github.com/daedalusx64/daedalus/";
+const char * const		URL_TEXT_1 = "https://github.com/jorgechavezxyz/daedalus";
 const char * const		URL_TEXT_2 = "https://discord.gg/uxQ3JsEs9w";
 
 const char * const		INFO_TEXT[] =
 {
+  "PSP64 by jorgechavezxyz",
+  "Based on DaedalusX64",
+  "DaedalusX64 Team, StrmnNrmn",
+  "Fixes from mupen64plus",
   "Copyright (C) 2008-2024 DaedalusX64 Team",
   "Copyright (C) 2001-2009 StrmnNrmn",
   "Audio HLE code by Azimer",
@@ -163,9 +172,8 @@ const char * const		gRomsDirectories[] =
 const std::string		gNoRomsText[] =
 {
   "Daedalus could not find any roms to load.",
-  "You can add roms to the Roms Folder within the DaedalusX64 Folder"
-  "Daedalus recognises a number of different filetypes,",
-  "including .zip, .z64, .v64, .rom, .bin, .pal, .usa and .jap.",
+  "Put ROMs in the Roms folder inside PSP64.",
+  "PSP64 recognises .zip, .z64, .v64, .rom, .bin, .pal, .usa and .jap files.",
 };
 ;
 

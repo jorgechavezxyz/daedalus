@@ -1,4 +1,5 @@
 ﻿//
+// PSP64 product label update Copyright (C) 2026 jorgechavezxyz
 // Fichier de traduction pour DaedalusX64
 // Langage : Français
 // Dernière mise à jours : 12/02/2012
@@ -172,7 +173,7 @@ f5381b95,Temps restant: --h--m
 5e53f605,En chargement...
 5df55264,Publié le 
 753ea645, 
-f2b17060,DaedalusX64 Révision
+f2b17060,Révision PSP64
 636197c3,Ajuster la taille maximal ou minimal de la deadzone. \nfléche du Haut/du Bas: Agrandir ou réduire la deadzone. \nGauche/Droite: Sélectionner la taille maximale ou minimale de la deadzone. \nTriangle: Réinitialiser par défaut. Start/X: Confirmer. Select/Ronds: Annuler
 000c2620,Min
 000c2302,Max

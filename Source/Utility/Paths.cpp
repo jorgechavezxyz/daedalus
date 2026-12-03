@@ -23,12 +23,13 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <iostream>
 
 /*
-    Declare the base DaedalusX64 directory for your device.
+    Declare the base PSP64 directory for your device.
     If it doesn't require a custom path then all files will appear in the current directory.
 */
 
 #ifdef DAEDALUS_CTR
-const std::filesystem::path baseDir = "sdmc:/3ds/DaedalusX64";
+// PSP64 default data path change Copyright (C) 2026 jorgechavezxyz
+const std::filesystem::path baseDir = "sdmc:/3ds/PSP64";
 #elif defined(DAEDALUS_VITA)
 const std::filesystem::path baseDir = "ux0:/data";
 #else

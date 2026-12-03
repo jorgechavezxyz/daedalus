@@ -1,9 +1,11 @@
-# DaedalusX64 (PSP) with mupen64plus fixes
+# PSP64 1.0.0 for PSP — based on DaedalusX64 with mupen64plus fixes
+
+Copyright (C) 2026 jorgechavezxyz
 
 Based on DaedalusX64 **master** (October 2026), not the 2019 1.1.8 release. Tested on a PSP Go with
 ARK custom firmware, plus PPSSPP for interpreter/regression tests.
 
-Install: copy `PSP/GAME/DaedalusX64` from the release zip to the PSP and put ROMs in its `Roms` folder.
+Install: copy `PSP/GAME/PSP64` from the package to the PSP and put ROMs in its `Roms` folder. PSP64 is by jorgechavezxyz, based on DaedalusX64 (DaedalusX64 Team, StrmnNrmn), with fixes from mupen64plus; audio HLE by Azimer.
 
 ## What changed vs current Daedalus
 
