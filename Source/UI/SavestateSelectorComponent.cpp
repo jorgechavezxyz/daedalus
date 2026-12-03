@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <chrono>
 #include <iostream>
 #include <string_view>
+#include <vector>
 
 #include "Core/ROM.h"
 #include "Interface/SaveState.h"
@@ -82,6 +83,7 @@ class ISavestateSelectorComponent : public CSavestateSelectorComponent
 		s8						mPVExists[ NUM_SAVESTATE_SLOTS ];	//0=skip, 1=file exists, -1=show no preview
 		std::shared_ptr<CNativeTexture>	mPreviewTexture;
 		u32						mLastPreviewLoad;
+		std::vector<u32>		mElementSlot;		// slot shown by each list row (empty slots are hidden when loading)
 
 };
 
@@ -143,6 +145,7 @@ void ISavestateSelectorComponent::LoadFolders() {
 
     // Clear unused vector or perform any other necessary cleanup
     mElements.Clear();
+    mElementSlot.clear();
 
     // Clear variables if needed
     for (u32 i = 0; i < NUM_SAVESTATE_SLOTS; ++i) {
@@ -150,7 +153,9 @@ void ISavestateSelectorComponent::LoadFolders() {
         mLastPreviewLoad = ~0;
     }
 		std::filesystem::path saveStateDir = setBasePath("SaveStates");
-		for( const auto& entry : std::filesystem::directory_iterator(saveStateDir))
+		std::error_code ec;	// a missing SaveStates folder is an empty list, not an exit
+		std::filesystem::create_directories( saveStateDir, ec );
+		for( const auto& entry : std::filesystem::directory_iterator(saveStateDir, ec))
 		{
 			if (entry.is_directory()) 
 			{
@@ -174,6 +179,7 @@ void ISavestateSelectorComponent::LoadSlots() {
     
     // Clear unused vector
     mElements.Clear();
+    mElementSlot.clear();
     mLastPreviewLoad = ~0;
 
     for (u32 i = 0; i < NUM_SAVESTATE_SLOTS; ++i) {
@@ -208,6 +214,7 @@ void ISavestateSelectorComponent::LoadSlots() {
         }
 
         mElements.Add(std::move(element));
+        mElementSlot.push_back(i);
     }
 }
 
@@ -237,7 +244,9 @@ void	ISavestateSelectorComponent::Update( float elapsed_time [[maybe_unused]], c
 		{
 		  if( new_buttons & PSP_CTRL_TRIANGLE )
 			{
-				deleteSlot(mElements.GetSelectedIndex());
+				const u32 row = mElements.GetSelectedIndex();
+				if( row < mElementSlot.size() )
+					deleteSlot( mElementSlot[ row ] );
 			}
 		}
 
@@ -297,23 +306,17 @@ void	ISavestateSelectorComponent::Update( float elapsed_time [[maybe_unused]], c
 }
 
 // Disabled for now, will be fixed soon
-void	ISavestateSelectorComponent::deleteSlot(u32 slot_idx [[maybe_unused]])
+// Copyright (C) 2026 jorgechavezxyz (PSP64: savestate delete and preview slot mapping)
+void	ISavestateSelectorComponent::deleteSlot(u32 slot_idx)
 {
-	// To reimplement we need to define path and sub_path for local SaveStates Directory and ms0:/n64 (maybe)
-	
-	// if (std::filesystem::exists(path))
-    // {
-    //   remove(path);
-    //   deleteButtonTriggered=false;
-    //   LoadSlots();
-    // }
-
-	// if (std::filesystem::exists(png_path))
-    // {
-    //   remove(png_path);
-    //   deleteButtonTriggered=false;
-    //   LoadSlots();
-    // }
+	deleteButtonTriggered = false;
+	if( slot_idx >= NUM_SAVESTATE_SLOTS )
+		return;
+	std::error_code ec;
+	std::filesystem::remove( mPVFilename[ slot_idx ], ec );
+	std::filesystem::remove( mPVScreenShot[ slot_idx ], ec );
+	mPreviewTexture = nullptr;
+	LoadSlots();
 }
 void	ISavestateSelectorComponent::Render()
 {
@@ -337,12 +340,13 @@ void	ISavestateSelectorComponent::Render()
 		return;
 	}
 
-	const u32 idx = mElements.GetSelectedIndex();
+	const u32 row = mElements.GetSelectedIndex();
+	const u32 idx = row < mElementSlot.size() ? mElementSlot[ row ] : NUM_SAVESTATE_SLOTS;
 	if( idx < NUM_SAVESTATE_SLOTS && mPVExists[ idx ] == 1 )
 	{
-		if( mPreviewTexture == nullptr || idx != mLastPreviewLoad )
+		if( idx != mLastPreviewLoad )
 		{
-			mPreviewTexture = CNativeTexture::CreateFromPng( mPVFilename[ idx ], TexFmt_8888 );
+			mPreviewTexture = std::filesystem::exists( mPVScreenShot[ idx ] ) ? CNativeTexture::CreateFromPng( mPVScreenShot[ idx ], TexFmt_8888 ) : nullptr;
 			mLastPreviewLoad = idx;
 		}
 		UITheme::DrawPreviewBox( mpContext, mPreviewTexture, 255, "No preview" );
