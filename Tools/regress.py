@@ -179,8 +179,10 @@ def run_case(eboot: Path, rom: Path, out: Path, seconds: int, shots_vi: tuple[in
     saves = run_dir / "SaveGames"
     save_hashes = {str(p.relative_to(saves)): sha256(p) for p in saves.rglob("*") if p.is_file() and "Cache" not in p.parts}
     watchdog = [(pc.lower(), int(vi)) for pc, vi in re.findall(r"^wd pc=([0-9a-fA-F]+).*?vis=(\d+)", autolog, flags=re.M)]
-    stalled = (len(watchdog) >= 3 and
-               len({(pc, vi) for pc, vi in watchdog[-3:]}) == 1)
+    # Stalled = no new VI for the last 8 watchdog samples (16 s). Slow games such as Paper
+    # Mario in the interpreter take ~10 s per 64 VIs, so a shorter window gives false stalls.
+    stalled = (len(watchdog) >= 8 and
+               len({vi for _, vi in watchdog[-8:]}) == 1)
     return {"status": status, "seconds": round(elapsed, 2), "last_vi": vis[-1][0] if vis else None,
             "host_ms": vis[-1][1] if vis else None, "milestones": vis, "shots": shots,
             "shot_triggers": shot_triggers,
