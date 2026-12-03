@@ -334,6 +334,7 @@ extern volatile u32 gAutoloadDLCmd1;
 extern volatile u32 gAutoloadDLCount;
 extern volatile s32 gAutoloadDLDepth;
 extern volatile u32 gAutoloadDLSelfBranchCount;
+extern volatile u32 gAutoloadDLSelfBranchAddr;
 bool gAutoloadForceInterpreter = false;
 bool gAutoloadRspLog = false;		// fourth autoload.txt line "rsplog": log every RSP task (slow)
 int gAutoloadAudioMode = -1;
@@ -358,6 +359,11 @@ static int AutoloadWatchdog(SceSize, void *)
 		if( FILE * f = fopen( "autoload.log", "a" ) )
 		{
 			fprintf( f, "wd pc=%08x count=%08x vis=%u\n", pc, gCPUState.CPUControl[C0_COUNT]._u32, vi );
+			if( gAutoloadDLSelfBranchAddr != 0 )
+			{
+				const u32 * dl = reinterpret_cast<const u32 *>( g_pu8RamBase + ( gAutoloadDLSelfBranchAddr & 0x007FFFF8 ) );
+				fprintf( f, "selfbranch count=%u addr=%08x now=%08x/%08x\n", gAutoloadDLSelfBranchCount, gAutoloadDLSelfBranchAddr, dl[0], dl[1] );
+			}
 			// Capture any sustained post-boot VI stall, even when the CPU spins
 			// through a multi-PC poll loop rather than one fixed instruction.
 			if( !dumped_stall_state && vi >= 256 && stalled_vi_samples >= 3 )

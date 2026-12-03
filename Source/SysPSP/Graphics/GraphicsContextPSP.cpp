@@ -19,6 +19,7 @@
 */
 
 
+#include "UI/UIScript.h"
 #include "Base/Types.h"
 #include <format>
 
@@ -326,6 +327,7 @@ void IGraphicsContext::UpdateFrame( bool wait_for_vbl )
 	{
 		p_back = sceGuSwapBuffers();
 	}
+	UIScript_AfterPresent();	// test-only timed display capture, also in game (no-op in normal builds)
 
 	if( mDumpNextScreen )
 	{
