@@ -19,6 +19,8 @@ add_library(UI OBJECT
                             UIElement.cpp 
                             UIScreen.cpp 
                             UISetting.cpp
+                            UITheme.cpp
+                            UIScript.cpp
                             DrawTextUtilities.cpp
             )
 

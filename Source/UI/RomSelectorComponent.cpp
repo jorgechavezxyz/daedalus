@@ -45,6 +45,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 
 #include "Interface/Preferences.h"
+#include "Dialogs.h"
+#include "UITheme.h"
 #include "RomFile/RomFile.h"
 
 namespace
@@ -191,7 +193,7 @@ class IRomSelectorComponent : public CRomSelectorComponent
 		std::function<void(const char*)> mOnRomSelected;
 		std::vector<SRomInfo*>		mRomsList;
 		std::map< ECategory, u32> 	mRomCategoryMap;
-		s32							mCurrentScrollOffset;
+		u32							mFirstVisible;			// first row shown in the list
 		float						mSelectionAccumulator;
 		std::string					mSelectedRom;
 
@@ -203,7 +205,7 @@ class IRomSelectorComponent : public CRomSelectorComponent
 		float						mPreviewLoadedTime;		// How long the preview has been loaded (so we can fade in)
 		float						mTimeSinceScroll;		
 
-		bool						mRomDelete;
+		float						mLetterTime;			// time left to show the A-Z jump overlay
 };
 
 CRomSelectorComponent::CRomSelectorComponent( CUIContext * p_context )
@@ -222,13 +224,13 @@ IRomSelectorComponent::IRomSelectorComponent( CUIContext * p_context, std::funct
 :	CRomSelectorComponent( p_context )
 ,	mOnRomSelected( std::move(on_rom_selected) )
 //,	mCurrentSelection( 0 )
-,	mCurrentScrollOffset( 0 )
+,	mFirstVisible( 0 )
 ,	mSelectionAccumulator( 0 )
 ,	mpPreviewTexture( nullptr )
 ,	mPreviewIdx( static_cast<u32>(-1) )
 ,	mPreviewLoadedTime( 0.0f )
 ,	mTimeSinceScroll( 0.0f )
-,	mRomDelete(false)
+,	mLetterTime( 0.0f )
 {
 
 	AddRomDirectory( "Roms", mRomsList );
@@ -282,9 +284,14 @@ void	IRomSelectorComponent::AddRomDirectory(const std::filesystem::path &p_roms_
 
 void	IRomSelectorComponent::UpdateROMList()
 {
+	for( auto * p_rominfo : mRomsList )
+	{
+		delete p_rominfo;
+	}
 	mRomsList.clear();
+	mRomCategoryMap.clear();
 
-	mCurrentScrollOffset = 0;
+	mFirstVisible = 0;
 	mSelectionAccumulator = 0;
 	mpPreviewTexture = NULL;
 	mPreviewIdx= u32(-1);
@@ -315,209 +322,116 @@ ECategory	IRomSelectorComponent::GetCurrentCategory() const
 	return C_NUMBERS;
 }
 
+namespace
+{
+	constexpr s32 kListTop		= UITheme::kContentTop;
+	constexpr s32 kListBottom	= UITheme::kFooterTop - 4 * multipler;
+	constexpr u32 kVisibleRows	= u32( (kListBottom - kListTop) / UITheme::kRowH );
+	constexpr float kLetterShowTime = 0.7f;
+}
+
 void IRomSelectorComponent::DrawInfoText(  CUIContext * p_context, s32 y, const char * field_txt, const char * value_txt  )
 {
-	c32			colour(	p_context->GetDefaultTextColour() );
-
-	p_context->DrawTextAlign( PREVIEW_IMAGE_LEFT, PREVIEW_IMAGE_LEFT + PREVIEW_IMAGE_WIDTH, AT_LEFT, y, field_txt, colour );
-	p_context->DrawTextAlign( PREVIEW_IMAGE_LEFT, PREVIEW_IMAGE_LEFT + PREVIEW_IMAGE_WIDTH, AT_RIGHT, y, value_txt, colour );
+	p_context->DrawTextScale( UITheme::kPanelX, y, UITheme::kSmallScale, field_txt, UITheme::TextDim() );
+	const s32 w = s32( p_context->GetTextWidth( value_txt ) * UITheme::kSmallScale );
+	p_context->DrawTextScale( UITheme::kPanelX + UITheme::kPanelW - w, y, UITheme::kSmallScale, value_txt, UITheme::Value() );
 }
 
 void IRomSelectorComponent::RenderPreview()
 {
-	// Preview Image
-	glm::vec2	tl( PREVIEW_IMAGE_LEFT, BELOW_MENU_MIN );
-	glm::vec2	wh( PREVIEW_IMAGE_WIDTH, PREVIEW_IMAGE_HEIGHT );
-
-	if( mpPreviewTexture != NULL )
+	u8 alpha = 255;
+	if( mPreviewLoadedTime < PREVIEW_FADE_TIME )
 	{
-		c32	colour = c32::White;
-
-		if ( mPreviewLoadedTime < PREVIEW_FADE_TIME )
-		{
-			colour = c32( 255, 255, 255, u8( mPreviewLoadedTime * 255.f / PREVIEW_FADE_TIME ) );
-		}
-		
-		mpContext->DrawRect( PREVIEW_IMAGE_LEFT, BELOW_MENU_MIN, PREVIEW_IMAGE_WIDTH, PREVIEW_IMAGE_HEIGHT, c32::Black );
-		mpContext->RenderTexture( mpPreviewTexture, tl, wh, colour );
+		alpha = u8( mPreviewLoadedTime * 255.f / PREVIEW_FADE_TIME );
 	}
-	else
-	{
-		mpContext->DrawRect( PREVIEW_IMAGE_LEFT, BELOW_MENU_MIN, PREVIEW_IMAGE_WIDTH, PREVIEW_IMAGE_HEIGHT, c32::White );
-		mpContext->DrawRect( PREVIEW_IMAGE_LEFT+2, BELOW_MENU_MIN+2, PREVIEW_IMAGE_WIDTH-4, PREVIEW_IMAGE_HEIGHT-4, c32::Black );
-		mpContext->DrawTextAlign( PREVIEW_IMAGE_LEFT, PREVIEW_IMAGE_LEFT + PREVIEW_IMAGE_WIDTH, AT_CENTRE, BELOW_MENU_MIN+PREVIEW_IMAGE_HEIGHT/2, "No Preview Available", c32::White );
-	}
+	UITheme::DrawPreviewBox( mpContext, mpPreviewTexture, alpha, mCurrentSelection < mRomsList.size() ? "No preview" : "" );
 
-		// Description Area
-	u32	line_height = mpContext->GetFontHeight() + 1;
+	if( mCurrentSelection >= mRomsList.size() )
+		return;
 
-	s32 y = BELOW_MENU_MIN + PREVIEW_IMAGE_HEIGHT + 1 + mpContext->GetFontHeight();
-	
-	if( mCurrentSelection < mRomsList.size() )
-	{
-		auto	p_rominfo =  mRomsList[ mCurrentSelection ];
+	const auto * p_rominfo = mRomsList[ mCurrentSelection ];
+	const s32 line_h = s32( mpContext->GetFontHeight() * UITheme::kSmallScale ) + 2 * multipler;
+	s32 y = UITheme::kContentTop + UITheme::kPanelImageH + line_h + 4 * multipler;
 
-		std::string rom_size = FORMAT_NAMESPACE::format("{} MB", p_rominfo->mRomSize  / (1024 * 1024));
-	
-
-		DrawInfoText( mpContext, y, "Boot:", ROM_GetCicName( p_rominfo->mCicType ));	y += line_height;
-		DrawInfoText( mpContext, y, "Country:", ROM_GetCountryNameFromID( p_rominfo->mRomID.CountryID));	y += line_height;
-		DrawInfoText( mpContext, y, "Size:", rom_size.c_str());	y += line_height;
-
-		DrawInfoText( mpContext, y, "Save:", ROM_GetSaveTypeName( p_rominfo->mSettings.SaveType ) ); y += line_height;
-		DrawInfoText( mpContext, y, "EPak:", ROM_GetExpansionPakUsageName( p_rominfo->mSettings.ExpansionPakUsage ) ); y += line_height;
-
-	}
-	else
-	{
-		DrawInfoText( mpContext, y, "Boot:", "" );		y += line_height;
-		DrawInfoText( mpContext, y, "Country:", "" );	y += line_height;
-		DrawInfoText( mpContext, y, "Size:", "" );		y += line_height;
-
-		DrawInfoText( mpContext, y, "Save:", "" );		y += line_height;
-		DrawInfoText( mpContext, y, "EPak:", "" );		y += line_height;
-	}
+	char rom_size[ 16 ];
+	snprintf( rom_size, sizeof( rom_size ), "%u MB", unsigned( p_rominfo->mRomSize / (1024 * 1024) ) );
+	DrawInfoText( mpContext, y, "Boot", ROM_GetCicName( p_rominfo->mCicType ) );						y += line_h;
+	DrawInfoText( mpContext, y, "Country", ROM_GetCountryNameFromID( p_rominfo->mRomID.CountryID ) );	y += line_h;
+	DrawInfoText( mpContext, y, "Size", rom_size );														y += line_h;
+	DrawInfoText( mpContext, y, "Save", ROM_GetSaveTypeName( p_rominfo->mSettings.SaveType ) );			y += line_h;
+	DrawInfoText( mpContext, y, "Expansion Pak", ROM_GetExpansionPakUsageName( p_rominfo->mSettings.ExpansionPakUsage ) );
 }
+
 void IRomSelectorComponent::RenderRomList()
 {
-	u32	line_height = mpContext->GetFontHeight() + 2 ;
+	const u32 total = mRomsList.size();
+	const u32 last = std::min<u32>( total, mFirstVisible + kVisibleRows );
+	const s32 text_right = UITheme::kListRight;
 
-	s32 x = LIST_TEXT_LEFT;
-	s32 y = LIST_TEXT_TOP + mCurrentScrollOffset + mpContext->GetFontHeight();
-
+	// Clip long names to the list column
 #ifdef DAEDALUS_PSP
 	sceGuEnable(GU_SCISSOR_TEST);
-	sceGuScissor(LIST_TEXT_LEFT, BELOW_MENU_MIN, LIST_TEXT_LEFT+LIST_TEXT_WIDTH, BELOW_MENU_MIN+LIST_TEXT_HEIGHT);
+	sceGuScissor( 0, kListTop, text_right + 6 * multipler, kListBottom );
 #endif
 
-	const char * const	ptr_text = "> " ;
-
-	u32	 ptr_text_width = mpContext->GetTextWidth( ptr_text );
-	for(u32 i = 0; i < mRomsList.size(); ++i)
+	s32 y = kListTop;
+	for( u32 i = mFirstVisible; i < last; ++i, y += UITheme::kRowH )
 	{
-		 std::string p_gamename;
-		if( mDisplayFilenames )
+		const bool selected = i == mCurrentSelection;
+		if( selected )
 		{
-			p_gamename = std::string(mRomsList[ i ]->mFilename.string());
-		}
-		else
-		{
-			p_gamename = std::string(mRomsList[ i ]->mSettings.GameName);
+			UITheme::DrawSelectionBand( mpContext, 0, y, text_right + 6 * multipler, UITheme::kRowH );
 		}
 
-		//
-		// Check if this entry would be onscreen
-		//
-		// If y + line height is greater than or equal to BELOW_MENU MIN and y - line_height is greater than BELOW_MENU_MIN + lIST_TEXT HEIGHT
-		// Probably needs to go out of this time. 
-		#ifdef PSP
-		if(static_cast<s32>(y+line_height) >= static_cast<s32>(LIST_TEXT_TOP) 
-			&& static_cast<s32>(y-line_height) < static_cast<s32>(LIST_TEXT_TOP + LIST_TEXT_HEIGHT))
-		#else
-		if(static_cast<s32>(y+line_height) >= static_cast<s32>(LIST_TEXT_TOP + 100) 
-			&& static_cast<s32>(y-line_height) < static_cast<s32>(LIST_TEXT_TOP + LIST_TEXT_HEIGHT))
-		#endif
-		{
-			c32		colour;
-
-			if(i == mCurrentSelection)
-			{
-				colour = mpContext->GetSelectedTextColour();
-				mpContext->DrawText( x, y, ptr_text, colour );
-			}
-			else
-			{
-				colour = mpContext->GetDefaultTextColour();
-			}
-			mpContext->DrawText( x + ptr_text_width, y, p_gamename, colour );
-		}
-		y += line_height;
+		const SRomInfo * p_rominfo = mRomsList[ i ];
+		const std::string & name = mDisplayFilenames ? p_rominfo->mFilename.filename().string() : p_rominfo->mSettings.GameName;
+		mpContext->DrawText( UITheme::kMarginX, y + UITheme::kRowH - 5 * multipler, name, selected ? UITheme::TextSelected() : UITheme::Text() );
 	}
 
 #ifdef DAEDALUS_PSP
-	// Restore scissoring
-	sceGuScissor(0,0, 480,272);
+	sceGuScissor( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT );
 #endif
+
+	UITheme::DrawScrollbar( mpContext, text_right + 9 * multipler, kListTop, kVisibleRows * UITheme::kRowH, mFirstVisible, kVisibleRows, total );
 }
 
 void IRomSelectorComponent::RenderCategoryList()
 {
-	s32 x = CATEGORY_TEXT_LEFT;
-	s32 y = CATEGORY_TEXT_TOP + mpContext->GetFontHeight();
+	// Big letter overlay shown briefly after an A-Z jump (Left/Right)
+	if( mLetterTime <= 0.0f || mRomsList.empty() )
+		return;
 
-	auto current_category = GetCurrentCategory();
+	const s32 size = 44 * multipler;
+	const s32 x = (UITheme::kListRight - size) / 2;
+	const s32 y = kListTop + (kListBottom - kListTop - size) / 2;
+	mpContext->DrawRect( x, y, size, size, c32( 0x1c, 0x1e, 0x23, 0xe0 ) );
+	mpContext->DrawRect( x, y + size - 2 * multipler, size, 2 * multipler, UITheme::Accent() );
 
-	for( u32 i = 0; i < NUM_CATEGORIES; ++i )
-	{
-		auto category = ECategory( i );
-		c32			colour;
-
-		auto it =  mRomCategoryMap.find( category );
-		if( it != mRomCategoryMap.end() )
-		{
-			colour = (current_category == category) ? mpContext->GetSelectedTextColour() : mpContext->GetDefaultTextColour();
-		}
-		else
-		{
-			colour = c32( 180, 180, 180 );
-		}
-
-		// char str[ 16 ];
-		// snprintf( str, sizeof(str), "%c ", GetCategoryLetter( category ) );
-		std::string str = FORMAT_NAMESPACE::format("{} ", GetCategoryLetter( category));
-
-		x += mpContext->DrawText( x, y, str, colour );
-	}
+	char letter[ 2 ] = { char( std::toupper( GetCategoryLetter( GetCurrentCategory() ) ) ), '\0' };
+	mpContext->SetFontStyle( CUIContext::FS_HEADING );
+	mpContext->DrawTextAlign( x, x + size, AT_CENTRE, y + size / 2 + 8 * multipler, letter, UITheme::TextSelected() );
+	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
 }
 
 void IRomSelectorComponent::Render()
 {
-	static u32 count = 0;
+	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
 
-	const char * const		message[] =
-	{	"(X) -> Load",
-		"([ ]) -> Settings",
-		"(/\\) -> File Names",
-		"(HOME) -> Quit",
-		"(SELECT) -> Delete"};
-
-
-	RenderPreview();
-	// Draw No Roms available Text 
 	if( mRomsList.empty() )
 	{
-		 s32 offset =  0;
-		for( u32 i = 0; i < std::size( gNoRomsText ); ++i )
+		s32 y = kListTop;
+		for( const auto & line : gNoRomsText )
 		{
-			offset += mpContext->DrawTextArea( LIST_TEXT_LEFT, BELOW_MENU_MIN + offset, LIST_TEXT_WIDTH, LIST_TEXT_HEIGHT - offset, gNoRomsText[ i ], DrawTextUtilities::TextWhite, VA_TOP );
-			offset += 4;
+			y += mpContext->DrawTextArea( UITheme::kMarginX, y, SCREEN_WIDTH - 2 * UITheme::kMarginX, kListBottom - y, line, UITheme::Text(), VA_TOP );
+			y += 4 * multipler;
 		}
-	}
-	else
-	{
-		RenderRomList();
+		return;
 	}
 
+	RenderRomList();
+	RenderPreview();
 	RenderCategoryList();
-
-
-	//Show tool tip
-	c32 color;
-	if(count & 0x80) color = c32( ~count<<1, 0, 0, 255);
-	else color = c32( count<<1, 0, 0, 255);
-
-	if(mRomDelete)
-	{
-		mpContext->DrawTextAlign(0,SCREEN_WIDTH,AT_RIGHT,CATEGORY_TEXT_TOP + mpContext->GetFontHeight(),"(X) -> Confirm", color);
-	}
-	else
-	{
-		mpContext->DrawTextAlign(0,SCREEN_WIDTH,AT_RIGHT,CATEGORY_TEXT_TOP + mpContext->GetFontHeight(),	message[(count >> 8) % std::size( message )], color);
-	}
-
-	count++;
 }
-
 
 void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick, u32 old_buttons, u32 new_buttons )
 {
@@ -528,42 +442,40 @@ void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick,
 
 	mSelectionAccumulator += stick_dead.y * SCROLL_RATE_PER_SECOND * elapsed_time;
 
-	 //  Tricky thing to get the stick to work in every cases
-	 // for the 100/100 case for example
-	 //  without it, the accumulator gets weirdly set to a NaN value and
-	 // everything is blocked... So it keeps the accumulator out of a NaN value.
-
+	// Keep the accumulator out of NaN (e.g. with 100/100 deadzones)
 	if( !(mSelectionAccumulator<0) && !(mSelectionAccumulator>0))
 	  mSelectionAccumulator=0.0f;
 
-	auto current_category =  GetCurrentCategory();
+	if( mLetterTime > 0.0f )
+		mLetterTime -= elapsed_time;
 
+	auto current_category =  GetCurrentCategory();
 	u32	initial_selection = mCurrentSelection;
 
 	mDisplayFilenames = (new_buttons & PSP_CTRL_TRIANGLE) != 0;
 
-	if(old_buttons != new_buttons)
+	if(old_buttons != new_buttons && !mRomsList.empty())
 	{
-		if(new_buttons & PSP_CTRL_LEFT)
+		const u32 pressed = new_buttons & ~old_buttons;
+
+		if(pressed & PSP_CTRL_LEFT)
 		{
-			// Search for the next valid predecessor
+			// Jump to the previous letter that has roms
 			while(current_category > 0)
 			{
 				current_category = ECategory( current_category - 1 );
-
 				auto it = mRomCategoryMap.find( current_category );
-				
 				if( it != mRomCategoryMap.end() )
 				{
 					mCurrentSelection = it->second;
 					break;
 				}
 			}
+			mLetterTime = kLetterShowTime;
 		}
-
-		if(new_buttons & PSP_CTRL_RIGHT)
+		if(pressed & PSP_CTRL_RIGHT)
 		{
-			// Search for the next valid predecessor
+			// Jump to the next letter that has roms
 			while(current_category < NUM_CATEGORIES-1)
 			{
 				current_category = ECategory( current_category + 1 );
@@ -574,68 +486,60 @@ void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick,
 					break;
 				}
 			}
+			mLetterTime = kLetterShowTime;
 		}
-
-		if(new_buttons & PSP_CTRL_UP)
+		if(pressed & PSP_CTRL_UP)
 		{
 			if(mCurrentSelection > 0)
 			{
 				mCurrentSelection--;
 			}
 		}
-
-		if(new_buttons & PSP_CTRL_DOWN)
+		if(pressed & PSP_CTRL_DOWN)
 		{
 			if(mCurrentSelection < mRomsList.size() - 1)
 			{
 				mCurrentSelection++;
 			}
 		}
-		if(new_buttons & PSP_CTRL_SELECT)
-		{
-			exit(0);
-		}
-		if(new_buttons & PSP_CTRL_CROSS && mRomDelete)	// DONT CHANGE ORDER
-		{
-			remove( mSelectedRom.c_str() );
-			mRomDelete = false;
-			UpdateROMList();
-		}
-		else if((new_buttons & PSP_CTRL_START) ||
-			(new_buttons & PSP_CTRL_CROSS))
+
+		if((pressed & PSP_CTRL_START) || (pressed & PSP_CTRL_CROSS))
 		{
 			if(mCurrentSelection < mRomsList.size())
 			{
 				mSelectedRom = mRomsList[ mCurrentSelection ]->mFilename.string();
-
 				if(mOnRomSelected != NULL)
 				{
 					mOnRomSelected( mSelectedRom.data() );
 				}
 			}
 		}
-
-		if(new_buttons != 0) mRomDelete = false; // DONT CHANGE ORDER clear it if any button has been pressed
-		if(new_buttons & PSP_CTRL_SELECT)
+		else if(pressed & PSP_CTRL_SELECT)
 		{
+			// Delete the rom file, after confirmation
 			if(mCurrentSelection < mRomsList.size())
 			{
 				mSelectedRom = mRomsList[ mCurrentSelection ]->mFilename.string();
-				mRomDelete = true;
+				const std::string prompt = "Delete " + mRomsList[ mCurrentSelection ]->mFilename.filename().string() + "?";
+				if( gShowDialog->Render( mpContext, prompt.c_str(), false ) )
+				{
+					remove( mSelectedRom.c_str() );
+					UpdateROMList();
+					if( !mRomsList.empty() && mCurrentSelection >= mRomsList.size() )
+						mCurrentSelection = mRomsList.size() - 1;
+				}
 			}
 		}
 	}
-	
+
 	//	Apply the selection accumulator
-	f32		current_vel =  mSelectionAccumulator;
 	while(mSelectionAccumulator >= 1.0f)
 	{
-		if(mCurrentSelection < mRomsList.size() - 1)
+		if(mCurrentSelection + 1 < mRomsList.size())
 		{
 			mCurrentSelection++;
 		}
 		mSelectionAccumulator -= 1.0f;
-		mRomDelete = false;
 	}
 	while(mSelectionAccumulator <= -1.0f)
 	{
@@ -644,33 +548,13 @@ void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick,
 			mCurrentSelection--;
 		}
 		mSelectionAccumulator += 1.0f;
-		mRomDelete = false;
 	}
 
-	//	Scroll to keep things in view
-	//	We add on 'current_vel * 2' to keep the selection highlight as close to the
-	//	center as possible (as if we're predicting 2 frames ahead)
+	if( mCurrentSelection >= mRomsList.size() )
+		mCurrentSelection = mRomsList.empty() ? 0 : mRomsList.size() - 1;
 
-	const u32	line_height = mpContext->GetFontHeight() + 2;
-
-	if( mRomsList.size() * line_height > LIST_TEXT_HEIGHT )
-	{
-		s32		current_selection_y = static_cast<s32>((mCurrentSelection + current_vel * 2) * line_height) + (line_height/2) + mCurrentScrollOffset;
-
-		s32		adjust_amount = (LIST_TEXT_HEIGHT/2) - current_selection_y;
-
-		float d = 1.0f - powf(0.993f, elapsed_time * 1000.0f);
-
-		u32		total_height = mRomsList.size() * line_height;
-		s32		min_offset = LIST_TEXT_HEIGHT - total_height;
-
-		s32	new_scroll_offset = mCurrentScrollOffset + static_cast<s32>(static_cast<float>(adjust_amount) * d);
-			mCurrentScrollOffset = std::max(min_offset, std::min(new_scroll_offset, static_cast<s32>(0)));	
-	}
-	else
-	{
-		mCurrentScrollOffset = 0;
-	}
+	//	Scroll to keep the selection in view (no easing: cheap and crisp)
+	mFirstVisible = UITheme::ScrollFirst( mCurrentSelection, mFirstVisible, kVisibleRows, mRomsList.size() );
 
 	//	Increase a timer is the current selection is still the same (i.e. if we've not scrolled)
 	if( initial_selection == mCurrentSelection )
@@ -685,15 +569,12 @@ void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick,
 	//	If the current selection is different from the preview, invalidate the picture.
 	if( mCurrentSelection < mRomsList.size() && mPreviewIdx != mCurrentSelection )
 	{
-		//mPreviewIdx = u32(-1);
-
 		mPreviewLoadedTime -= elapsed_time;
 		if(mPreviewLoadedTime < 0.0f)
 			mPreviewLoadedTime = 0.0f;
 
 		//	If we've waited long enough since starting to scroll, try and load the preview image
 		//	Note that it may fail, so we sort out the other flags regardless.
-
 		if( mTimeSinceScroll > PREVIEW_SCROLL_WAIT )
 		{
 			mpPreviewTexture = nullptr;
@@ -703,17 +584,14 @@ void	IRomSelectorComponent::Update( float elapsed_time, const glm::vec2 & stick,
 			if( !mRomsList[ mCurrentSelection ]->mSettings.Preview.empty() )
 			{
 				const std::filesystem::path gPreviewDirectory = "Resources/Preview";
-
 				const std::filesystem::path previewPath = mRomsList[mCurrentSelection]->mSettings.Preview;
 				const std::filesystem::path preview_filename = gPreviewDirectory / previewPath;
-
 				mpPreviewTexture = CNativeTexture::CreateFromPng( preview_filename.c_str(), TexFmt_8888 );
 			}
 		}
 	}
 
 	//	Once the preview has been loaded, increase a timer to fade us in.
-
 	if( mPreviewIdx == mCurrentSelection )
 	{
 		mPreviewLoadedTime += elapsed_time;

@@ -43,6 +43,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "SplashScreen.h"
 #include "System/SystemInit.h"
 #include "Interface/Preferences.h"
+#include "UITheme.h"
 
 
 namespace
@@ -63,12 +64,25 @@ namespace
 
 	const char * const	gMenuOptionNames[ NUM_MENU_OPTIONS ] =
 	{
-		"Global Settings",
-		"Roms",
-		"Selected Rom",
+		"Settings",
+		"Games",
+		"Selected",
 		"Savestates",
 		"About",
 	};
+
+	// Footer button hints for each tab
+	const UITheme::Hint gSettingsHints[] = {
+		{ UITheme::G_DPAD_LR, "Change" }, { UITheme::G_CROSS, "Select" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gRomHints[] = {
+		{ UITheme::G_CROSS, "Open" }, { UITheme::G_TRIANGLE, "File names" }, { UITheme::G_DPAD_LR, "A-Z" },
+		{ UITheme::G_SELECT, "Delete" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gSelectedHints[] = {
+		{ UITheme::G_CROSS, "Select" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gSavestateHints[] = {
+		{ UITheme::G_CROSS, "Load" }, { UITheme::G_SQUARE, "Delete" }, { UITheme::G_CIRCLE, "Back" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gAboutHints[] = {
+		{ UITheme::G_LR, "Tabs" } };
 }
 
 class IMainMenuScreen : public CMainMenuScreen, public CUIScreen
@@ -236,8 +250,6 @@ void	IMainMenuScreen::Update( float elapsed_time, const glm::vec2 & stick, u32 o
 		}
 	}
 
-	// Approach towards target
-	mCurrentDisplayOption = mCurrentDisplayOption + (mCurrentOption - mCurrentDisplayOption) * 0.1f;
 
 	mOptionComponents[ GetCurrentOption() ]->Update( elapsed_time, stick, old_buttons, new_buttons );
 }
@@ -247,47 +259,28 @@ void	IMainMenuScreen::Update( float elapsed_time, const glm::vec2 & stick, u32 o
 
 void	IMainMenuScreen::Render()
 {
-	mpContext->ClearBackground();
+	UITheme::DrawBackground( mpContext );
 
-
-	c32		valid_colour( mpContext->GetDefaultTextColour() );
-	c32		invalid_colour( 200, 200, 200 );
-
-	f32		min_scale =  0.60f;
-	f32		max_scale =  1.0f;
-
-	s32		SCREEN_LEFT = 20;
-	s32		SCREEN_RIGHT = SCREEN_WIDTH - 20;
-
-	mpContext->SetFontStyle( CUIContext::FS_HEADING );
-
-	s32		y = MENU_TOP + mpContext->GetFontHeight();
-
-	for( s32 i = -2; i <= 2; ++i )
+	bool enabled[ NUM_MENU_OPTIONS ];
+	for( s32 i = 0; i < NUM_MENU_OPTIONS; ++i )
 	{
-		EMenuOption		option =  AsMenuOption( mCurrentOption + i );
-		c32				text_col( IsOptionValid( option ) ? valid_colour : invalid_colour );
-		const char *	option_text =  gMenuOptionNames[ option ];
-		u32				text_width =  mpContext->GetTextWidth( option_text );
-
-		f32				diff =  static_cast<f32>( mCurrentOption + i ) - mCurrentDisplayOption;
-		f32				dist = fabsf( diff );
-
-		s32				centre = ( SCREEN_WIDTH - text_width ) / 2;
-		s32				extreme = diff < 0 ? SCREEN_LEFT : static_cast<s32>( SCREEN_RIGHT - (text_width * min_scale) );
-
-		// Interpolate between central and extreme position and centre
-		f32				scale =  max_scale + (min_scale - max_scale) * dist;
-		s32				x = s32( centre + (extreme - centre) * dist );
-
-		mpContext->DrawTextScale( x, y, scale, option_text, text_col );
+		enabled[ i ] = IsOptionValid( EMenuOption( i ) );
 	}
 
 	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
-
 	mOptionComponents[ GetCurrentOption() ]->Render();
-}
 
+	UITheme::DrawTabHeader( mpContext, gMenuOptionNames, enabled, NUM_MENU_OPTIONS, GetCurrentOption() );
+
+	switch( GetCurrentOption() )
+	{
+	case MO_GLOBAL_SETTINGS:	UITheme::DrawFooter( mpContext, gSettingsHints, std::size( gSettingsHints ) );		break;
+	case MO_ROMS:				UITheme::DrawFooter( mpContext, gRomHints, std::size( gRomHints ) );				break;
+	case MO_SELECTED_ROM:		UITheme::DrawFooter( mpContext, gSelectedHints, std::size( gSelectedHints ) );		break;
+	case MO_SAVESTATES:			UITheme::DrawFooter( mpContext, gSavestateHints, std::size( gSavestateHints ) );	break;
+	case MO_ABOUT:				UITheme::DrawFooter( mpContext, gAboutHints, std::size( gAboutHints ) );			break;
+	}
+}
 
 void	IMainMenuScreen::Run()
 {

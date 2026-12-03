@@ -42,8 +42,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "Utility/Translate.h"
 #include "Menu.h"
+#include "UITheme.h"
 
-extern void battery_info();
 
 namespace {
 	enum EMenuOption
@@ -59,10 +59,17 @@ namespace {
 
 	const char * const	gMenuOptionNames[ NUM_MENU_OPTIONS ] =
 	{
-		"Global Settings",
-		"Paused",
+		"Settings",
+		"Game",
 		"About",
 	};
+
+	const UITheme::Hint gSettingsHints[] = {
+		{ UITheme::G_DPAD_LR, "Change" }, { UITheme::G_CROSS, "Select" }, { UITheme::G_SELECT, "Resume" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gGameHints[] = {
+		{ UITheme::G_CROSS, "Select" }, { UITheme::G_CIRCLE, "Resume" }, { UITheme::G_LR, "Tabs" } };
+	const UITheme::Hint gAboutHints[] = {
+		{ UITheme::G_SELECT, "Resume" }, { UITheme::G_LR, "Tabs" } };
 }
 
 class IPauseScreen : public CPauseScreen, public CUIScreen
@@ -210,6 +217,11 @@ void	IPauseScreen::Update( float elapsed_time, const glm::vec2 & stick, u32 old_
 			button_released = true;
 			new_buttons &= ~PSP_CTRL_SELECT;
 		}
+		if( mCurrentOption == MO_PAUSE_OPTIONS && (new_buttons & PSP_CTRL_CIRCLE) && !(old_buttons & PSP_CTRL_CIRCLE) )
+		{
+			OnResume();
+			return;
+		}
 	}
 
 	mOptionComponents[ mCurrentOption ]->Update( elapsed_time, stick, old_buttons, new_buttons );
@@ -218,61 +230,20 @@ void	IPauseScreen::Update( float elapsed_time, const glm::vec2 & stick, u32 old_
 
 void	IPauseScreen::Render()
 {
-	mpContext->ClearBackground();
+	UITheme::DrawBackground( mpContext );
 
-	auto y = MENU_TOP;
-
-	c32		valid_colour( mpContext->GetDefaultTextColour() );
-	c32		invalid_colour( 200, 200, 200 );
-
-	EMenuOption		previous = GetPreviousOption();
-	EMenuOption		current = GetCurrentOption();
-	EMenuOption		next = GetNextOption();
-
-	// Meh should be big enough regarding if translated..
-	char					info[120] = "";
-
-#if DAEDALUS_PSP
-	s32 bat = scePowerGetBatteryLifePercent();
-	s32 batteryLifeTime = scePowerGetBatteryLifeTime();
-
-	if(!scePowerIsBatteryCharging())
-	{
-			if (bat >= 0 && batteryLifeTime >= 0)
-			{
-			snprintf(info, sizeof(info), " [%s %d%% %s %2dh %2dm]",
-			Translate_String("Battery / "), bat,
-			Translate_String("Time"), batteryLifeTime / 60, batteryLifeTime % 60);
-			}
-			else
-			{
-				snprintf(info, sizeof(info), "[%s]", Translate_String("Battery Info Unavailable"));
-			}
-	}
-	else
-	{
-			snprintf(info, sizeof(info), "[%s]" ,
-			Translate_String("Battery is Charging"));
-	}
-#endif
-
-	// Battery Info
 	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
-	mpContext->DrawTextAlign( 0, SCREEN_WIDTH - LIST_TEXT_LEFT, AT_RIGHT, CATEGORY_TEXT_TOP, info, DrawTextUtilities::TextWhiteDisabled, DrawTextUtilities::TextBlueDisabled );
-	
-	auto p_option_text = gMenuOptionNames[ previous ];
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_LEFT, y + mpContext->GetFontHeight(), p_option_text, IsOptionValid( previous ) ? valid_colour : invalid_colour );
-
-	mpContext->SetFontStyle( CUIContext::FS_HEADING );
-	p_option_text = gMenuOptionNames[ current ];
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y + mpContext->GetFontHeight(), p_option_text, IsOptionValid( current ) ? valid_colour : invalid_colour );
-	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
-
-	p_option_text = gMenuOptionNames[ next ];
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_RIGHT, y + mpContext->GetFontHeight(), p_option_text, IsOptionValid( next ) ? valid_colour : invalid_colour );
-
 	mOptionComponents[ mCurrentOption ]->Render();
 
+	UITheme::DrawTabHeader( mpContext, gMenuOptionNames, nullptr, NUM_MENU_OPTIONS, mCurrentOption );
+
+	switch( mCurrentOption )
+	{
+	case MO_GLOBAL_SETTINGS:	UITheme::DrawFooter( mpContext, gSettingsHints, std::size( gSettingsHints ) );	break;
+	case MO_PAUSE_OPTIONS:		UITheme::DrawFooter( mpContext, gGameHints, std::size( gGameHints ) );			break;
+	case MO_ABOUT:				UITheme::DrawFooter( mpContext, gAboutHints, std::size( gAboutHints ) );		break;
+	default:					break;
+	}
 }
 
 void	IPauseScreen::Run()

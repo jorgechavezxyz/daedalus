@@ -32,6 +32,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Menu.h"
 #include "RomPreferencesScreen.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include "UISetting.h"
 #include "UISpacer.h"
@@ -258,6 +259,11 @@ void	IRomPreferencesScreen::Update( float elapsed_time[[maybe_unused]], const gl
 {
 	if(old_buttons != new_buttons)
 	{
+		if( new_buttons & PSP_CTRL_CIRCLE )
+		{
+			OnCancel();
+			return;
+		}
 		if( new_buttons & PSP_CTRL_UP )
 		{
 			mElements.SelectPrevious();
@@ -288,39 +294,21 @@ void	IRomPreferencesScreen::Update( float elapsed_time[[maybe_unused]], const gl
 
 void	IRomPreferencesScreen::Render()
 {
-	mpContext->ClearBackground();
+	static const UITheme::Hint hints[] = {
+		{ UITheme::G_DPAD_LR, "Change" }, { UITheme::G_CROSS, "Select" }, { UITheme::G_CIRCLE, "Cancel" } };
 
-	u32		font_height = mpContext->GetFontHeight();
-	u32		line_height = font_height + 2;
-
-	const auto title_text = "Rom Preferences";
-	mpContext->SetFontStyle( CUIContext::FS_HEADING );
-	u32		heading_height = mpContext->GetFontHeight();
-	auto y = MENU_TOP + heading_height;
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, title_text, mpContext->GetDefaultTextColour() ); y += heading_height;
+	UITheme::DrawBackground( mpContext );
 	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
 
-	y += 2;
+	mElements.Draw( mpContext, UITheme::kMarginX, SCREEN_WIDTH - UITheme::kMarginX - 6 * multipler, AT_LEFT, UITheme::kContentTop );
 
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, mRomName.c_str(), mpContext->GetDefaultTextColour() ); y += line_height;
-
-	y += 4;
-
-	mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y );
-
-	auto element = mElements.GetSelectedElement();
-	if( element != nullptr )
+	if( auto element = mElements.GetSelectedElement(); element != nullptr )
 	{
-		const auto	 p_description = element->GetDescription();
-
-		mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_TOP,
-								 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-								 p_description,
-								 DrawTextUtilities::TextWhite,
-								 VA_BOTTOM );
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
+
+	UITheme::DrawTitleHeader( mpContext, "Rom Preferences", mRomName.c_str() );
+	UITheme::DrawFooter( mpContext, hints, std::size( hints ) );
 }
 
 

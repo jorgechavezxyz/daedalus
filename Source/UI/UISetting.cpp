@@ -23,6 +23,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "DrawTextUtilities.h"
 #include "UISetting.h"
 #include "UIContext.h"
+#include "UITheme.h"
+
+#include <algorithm>
 
 
 CUISetting::CUISetting( const std::string name, const std::string description )
@@ -30,33 +33,40 @@ CUISetting::CUISetting( const std::string name, const std::string description )
 	,	mDescription( description )
 {}
 
-u32		CUISetting::GetHeight( CUIContext * context ) const
+u32		CUISetting::GetHeight( CUIContext * context [[maybe_unused]] ) const
 {
-	return context->GetFontHeight() + 2;
+	return UITheme::kRowH;
 }
 
 void	CUISetting::Draw( CUIContext * context, s32 min_x, s32 max_x, EAlignType halign [[maybe_unused]], s32 y, bool selected ) const
 {
-	bool		read_only = IsReadOnly();
+	const bool	read_only = IsReadOnly();
+	const s32	baseline = y + UITheme::kRowH - 5 * multipler;
 
-	c32	colour;
 	if( selected )
 	{
-		colour = read_only ? DrawTextUtilities::TextRedDisabled : context->GetSelectedTextColour();
+		UITheme::DrawSelectionBand( context, 0, y, std::min<s32>( SCREEN_WIDTH, max_x + UITheme::kMarginX ), UITheme::kRowH );
+	}
+
+	const c32 label_colour = read_only ? UITheme::TextDisabled() : (selected ? UITheme::TextSelected() : UITheme::Text());
+	const c32 value_colour = read_only ? UITheme::TextDisabled() : (selected ? UITheme::TextSelected() : UITheme::TextDim());
+
+	// Name on the left, value on the right. The selected value gets < > change arrows.
+	context->DrawText( min_x, baseline, mName, label_colour );
+
+	const char * setting_name = GetSettingName();
+	if( selected && !read_only )
+	{
+		const s32 arrow_w = context->GetTextWidth( ">" );
+		const s32 gap = 6 * multipler;
+		const s32 value_w = context->GetTextWidth( setting_name );
+		const s32 right = max_x;
+		context->DrawText( right - arrow_w, baseline, ">", UITheme::Accent() );
+		context->DrawText( right - arrow_w - gap - value_w, baseline, setting_name, value_colour );
+		context->DrawText( right - arrow_w - gap - value_w - gap - arrow_w, baseline, "<", UITheme::Accent() );
 	}
 	else
 	{
-		colour = read_only ? DrawTextUtilities::TextWhiteDisabled : context->GetDefaultTextColour();
+		context->DrawTextAlign( min_x, max_x, AT_RIGHT, baseline, setting_name, value_colour );
 	}
-
-	// This ignores halign. Always draw name on left and setting on the right
-
-	y += context->GetFontHeight();
-
-	// Draw the name on the left
-	context->DrawText( min_x, y, mName, colour );
-
-	// And the current setting on the right
-	const auto setting_name = GetSettingName();
-	context->DrawTextAlign( min_x, max_x, AT_RIGHT, y, setting_name, colour );
 }

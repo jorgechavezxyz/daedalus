@@ -21,6 +21,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Base/Types.h"
 #include "Dialogs.h"
 #include "UIContext.h"
+#include "UITheme.h"
+#include "UIScript.h"
 
 #include "Graphics/ColourValue.h"
 #include "DrawTextUtilities.h"
@@ -37,38 +39,63 @@ bool CDialog::Render( CUIContext * p_context, const char* message, bool only_dia
 	//	Wait until all buttons are release before continuing
 	//  We do this to avoid any undesirable button input that can be triggered or passed whithin the GUI.
 	//
-	while( (pad.Buttons & 0xffff) != 0 )
+	do
 	{
 		sceCtrlPeekBufferPositive(&pad, 1);
+		pad.Buttons = UIScript_Buttons( pad.Buttons );
 	}
+	while( (pad.Buttons & 0xffff) != 0 );
 
-	for(;;)
+	// Draw the dialog into both buffers once, then just wait for input instead of
+	// redrawing every frame.
+	const s32 w = 300 * multipler;
+	const s32 h = 64 * multipler;
+	const s32 x = (SCREEN_WIDTH - w) / 2;
+	const s32 y = (SCREEN_HEIGHT - h) / 2;
+
+	for( u32 frame = 0; frame < 2; ++frame )
 	{
 		p_context->BeginRender();
 
-		// Draw our box for this dialog
-		p_context->DrawRect( 100, 116, 280, 54, c32::White );
-		p_context->DrawRect( 102, 118, 276, 50, c32(128, 128, 128) ); // Magic Grey
+		UITheme::DrawBackground( p_context );
+		p_context->DrawRect( x - 1, y - 1, w + 2, h + 2, UITheme::Rule() );
+		p_context->DrawRect( x, y, w, h, UITheme::Bar() );
+		p_context->DrawRect( x, y, w, 2 * multipler, UITheme::Accent() );
 
-		//Render our text for our dialog
-		p_context->SetFontStyle( CUIContext::FS_HEADING );
-		p_context->DrawTextAlign(0,480,AT_CENTRE,135,message,DrawTextUtilities::TextRed);
 		p_context->SetFontStyle( CUIContext::FS_REGULAR );
+		p_context->DrawTextAlign( x, x + w, AT_CENTRE, y + 26 * multipler, message, UITheme::TextSelected() );
 
-		// Only show a dialog, do not give a choice
-		if(only_dialog)
-			p_context->DrawTextAlign(0,480,AT_CENTRE,158,"Press any button to continue",DrawTextUtilities::TextWhite);
+		const s32 cy = y + h - 16 * multipler;
+		if( only_dialog )
+		{
+			p_context->DrawTextAlign( x, x + w, AT_CENTRE, cy + 4 * multipler, "Press any button to continue", UITheme::TextDim() );
+		}
 		else
-			p_context->DrawTextAlign(0,480,AT_CENTRE,158,"(X) Confirm       (O) Cancel",DrawTextUtilities::TextWhite);
+		{
+			s32 hx = x + w / 2 - 70 * multipler;
+			hx += UITheme::DrawGlyph( p_context, UITheme::G_CROSS, hx, cy ) + 4 * multipler;
+			hx += p_context->DrawText( hx, cy + 5 * multipler, "Confirm", UITheme::Text() ) + 24 * multipler;
+			hx += UITheme::DrawGlyph( p_context, UITheme::G_CIRCLE, hx, cy ) + 4 * multipler;
+			p_context->DrawText( hx, cy + 5 * multipler, "Cancel", UITheme::Text() );
+		}
 
 		p_context->EndRender();
+	}
 
+	UIScript_AfterPresent();
+	for(;;)
+	{
 		sceCtrlPeekBufferPositive(&pad, 1);
+		pad.Buttons = UIScript_Buttons( pad.Buttons );
 		if( only_dialog && (pad.Buttons & 0xffff)!= 0 )	 // Mask off button
 			return true;
-		else if( pad.Buttons & PSP_CTRL_CROSS )
+		else if( !only_dialog && (pad.Buttons & PSP_CTRL_CROSS) )
 			return true;
-		else if( pad.Buttons & PSP_CTRL_CIRCLE )
+		else if( !only_dialog && (pad.Buttons & PSP_CTRL_CIRCLE) )
 			return false;
+#ifdef DAEDALUS_PSP
+		sceDisplayWaitVblankStart();
+#endif
 	}
 }
+

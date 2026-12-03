@@ -55,6 +55,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "HLEGraphics/TextureCache.h"
 #include "Input/InputManager.h"
 #include "Interface/RomDB.h"
+#include "UI/UIScript.h"
 #include "UI/DrawText.h"
 #include "UI/MainMenuScreen.h"
 #include "UI/PauseScreen.h"
@@ -283,6 +284,7 @@ void HandleEndOfFrame()
 	SceCtrlData pad;
 	bool		activate_pause_menu = false;
 	sceCtrlPeekBufferPositive(&pad, 1);
+	pad.Buttons = UIScript_Buttons( pad.Buttons );	// test-only scripted input (no-op in normal builds)
 
 	// If KernelButtons.prx not found. Use select for pause instead
 	if(oldButtons != pad.Buttons)

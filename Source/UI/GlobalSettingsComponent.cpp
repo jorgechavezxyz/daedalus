@@ -30,6 +30,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "DrawTextUtilities.h"
 #include "Dialogs.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include "UISetting.h"
 #include "Menu.h"
@@ -222,7 +223,7 @@ namespace
 		{
 			switch ( gGlobalPreferences.GuiColor )
 			{
-				case BLACK:		return "Black";
+				case BLACK:		return "Default";
 				case RED:		return "Red";
 				case GREEN:		return "Green";
 				case MAGENTA:	return "Magenta";
@@ -323,7 +324,7 @@ IGlobalSettingsComponent::IGlobalSettingsComponent( CUIContext * p_context )
 	mElements.Add(std::make_unique<CBoolSetting>( &gGlobalPreferences.CustomBlendModes, "Use Custom Blend Modes",	"Debugging tool to disable custom blendmodes.", "Yes", "No" ) );
 #endif
 	mElements.Add(std::make_unique<CBoolSetting>( &gGlobalPreferences.BatteryWarning, "Low Battery Warning",	"Whether to allow Daedalus to notify when the battery is low.", "Yes", "No" ) );
-	mElements.Add(std::make_unique<CColorSetting>( "GUI Color", "Change GUI Color" ) );
+	mElements.Add(std::make_unique<CColorSetting>( "GUI Color", "Accent colour used for the selection, tabs and scrollbars." ) );
 	mElements.Add(std::make_unique<CLanguage>( "Language", "Press X to load language" ) );
 	mElements.Add(std::make_unique<CResetSetting>( mpContext, "Reset Settings", "Will guide you to reset preferences to default, and hle cache files. Note : emulator will exit if resetting settings" ) );
 
@@ -369,19 +370,10 @@ void	IGlobalSettingsComponent::Update( float elapsed_time [[maybe_unused]], cons
 
 void	IGlobalSettingsComponent::Render()
 {
-	mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, BELOW_MENU_MIN );
+	mElements.Draw( mpContext, UITheme::kMarginX, SCREEN_WIDTH - UITheme::kMarginX - 6 * multipler, AT_LEFT, UITheme::kContentTop );
 
-	auto	element =  mElements.GetSelectedElement();
-	if( element != NULL )
+	if( auto element = mElements.GetSelectedElement(); element != nullptr )
 	{
-		const auto	p_description =  element->GetDescription();
-		mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_TOP,
-								 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-								 p_description,
-								 DrawTextUtilities::TextWhite,
-								 VA_BOTTOM );
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
-
 }

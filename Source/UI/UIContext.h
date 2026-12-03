@@ -56,24 +56,10 @@ class CUIContext
 		virtual void				DrawRect( s32 x, s32 y, u32 w, u32 h, c32 colour ) = 0;
 		virtual void				DrawLine( s32 x0, s32 y0, s32 x1, s32 y1, c32 colour ) = 0;
 
-		// ToDo : Move this out of here..
+		// Menus share one dark background; "GUI Color" now selects the accent (see UITheme).
 		void ClearBackground()
 		{
-			c32		BACKGROUND_COLOUR = c32::Black;	// default color
-
-			switch( gGlobalPreferences.GuiColor )
-			{
-			case BLACK:		BACKGROUND_COLOUR = c32::Black;		break;
-			case RED:		BACKGROUND_COLOUR = c32::Red;		break;
-			case GREEN:		BACKGROUND_COLOUR = c32::Green;		break;
-			case MAGENTA:	BACKGROUND_COLOUR = c32::Magenta;	break;
-			case BLUE:		BACKGROUND_COLOUR = c32::Blue;		break;
-			case TURQUOISE:	BACKGROUND_COLOUR = c32::Turquoise;	break;
-			case ORANGE:	BACKGROUND_COLOUR = c32::Orange;	break;
-			case PURPLE:	BACKGROUND_COLOUR = c32::Purple;	break;
-			case GREY:		BACKGROUND_COLOUR = c32::Grey;		break;
-			}
-			ClearBackground( BACKGROUND_COLOUR );
+			ClearBackground( c32( 0x10, 0x11, 0x14 ) );
 		}
 
 

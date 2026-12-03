@@ -60,7 +60,7 @@ public:
         return idx;
     }
 
-    void Clear() { mElements.clear(); mSelectedIdx = 0; }
+    void Clear() { mElements.clear(); mSelectedIdx = 0; mScrollY = 0; }
 
 #ifdef DAEDALUS_ENABLE_ASSERTS
     void SetSelected(u32 idx) { DAEDALUS_ASSERT(idx < mElements.size(), "Invalid idx"); mSelectedIdx = idx; }
@@ -94,6 +94,7 @@ public:
 private:
     std::vector<std::unique_ptr<CUIElement>> mElements;
     u32 mSelectedIdx;
+    mutable s32 mScrollY;     // pixels scrolled; updated while drawing
 };
 
 #endif // UI_UIELEMENT_H_

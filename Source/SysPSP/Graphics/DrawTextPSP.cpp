@@ -47,6 +47,14 @@ void CDrawText::Initialise()
 	gFonts[F_REGULAR] = intraFontLoad("flash0:/font/ltn8.pgf", INTRAFONT_CACHE_ALL | INTRAFONT_STRING_UTF8);	// Regular/sans-serif
 	gFonts[F_LARGE_BOLD] = intraFontLoad("flash0:/font/ltn4.pgf", INTRAFONT_CACHE_ALL | INTRAFONT_STRING_UTF8); // Large/sans-serif/bold
 
+#ifdef DAEDALUS_UI_SCRIPT
+	// Test builds: some emulators refuse flash0 opens from homebrew; fall back to a local copy.
+	if (gFonts[F_REGULAR] == nullptr)
+		gFonts[F_REGULAR] = intraFontLoad("Resources/ltn8.pgf", INTRAFONT_CACHE_ALL | INTRAFONT_STRING_UTF8);
+	if (gFonts[F_LARGE_BOLD] == nullptr)
+		gFonts[F_LARGE_BOLD] = intraFontLoad("Resources/ltn4.pgf", INTRAFONT_CACHE_ALL | INTRAFONT_STRING_UTF8);
+#endif
+
 #ifdef DAEDALUS_ENABLE_ASSERTS
 	for (u32 i = 0; i < NUM_FONTS; ++i)
 	{
@@ -103,6 +111,24 @@ s32 CDrawText::GetTextWidth(EFont font_type, const std::string p_str, u32 length
 	}
 
 	return p_str.length() * 16; // Return a reasonable value. Better off just returning 0?
+}
+
+
+s32 CDrawText::RenderColumn(EFont font_type, s32 x, s32 y, u32 width, float scale, const std::string & str, c32 colour)
+{
+	intraFont *font(gFonts[font_type]);
+	if (font == nullptr || str.empty())
+		return 0;
+
+	sceGuEnable(GU_BLEND);
+	sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	intraFontSetStyle(font, scale, colour.GetColour(), 0, 0, INTRAFONT_ALIGN_LEFT);
+	u32 length = str.length();
+	const char * text = Translate_Strings(str, length);
+	intraFontPrintColumnEx(font, x, y, width, text, length);
+	// intraFontPrintColumn returns an x position, so estimate the line count from the width
+	const s32 total = static_cast<s32>(intraFontMeasureTextEx(font, text, length));
+	return total <= s32(width) ? 1 : (total + s32(width) - 1) / s32(width);
 }
 
 

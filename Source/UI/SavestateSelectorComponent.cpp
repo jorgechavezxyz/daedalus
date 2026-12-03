@@ -33,6 +33,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "DrawTextUtilities.h"
 #include "UICommand.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIElement.h"
 #include "UIScreen.h"
 #include "Menu.h"
@@ -168,7 +169,7 @@ void ISavestateSelectorComponent::LoadFolders() {
 		}
 }
 void ISavestateSelectorComponent::LoadSlots() {
-    const char* description_text = (mAccessType == AT_SAVING) ? "Select the slot in which to save [X:save O:back]" : "Select the slot from which to load [X:load O:back []:delete]";
+    const char* description_text = (mAccessType == AT_SAVING) ? "Select the slot in which to save." : "Select the slot from which to load.";
     char date_string[30];
     
     // Clear unused vector
@@ -316,59 +317,49 @@ void	ISavestateSelectorComponent::deleteSlot(u32 slot_idx [[maybe_unused]])
 }
 void	ISavestateSelectorComponent::Render()
 {
-	const u32	font_height = mpContext->GetFontHeight();
-
-	if( mSelectedSlot == INVALID_SLOT )
+	if( mSelectedSlot != INVALID_SLOT )
 	{
-		mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_LEFT, BELOW_MENU_MIN + 30 - mElements.GetSelectedIndex()*(font_height+2) );
+		// One frame of "Saving..." / "Loading..." while the state is written
+		const char * status_text = mAccessType == AT_SAVING ? SAVING_STATUS_TEXT : LOADING_STATUS_TEXT;
+		mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, SCREEN_HEIGHT / 2, status_text, UITheme::TextSelected() );
+		return;
+	}
 
-		auto element = mElements.GetSelectedElement();
-		if( element != NULL )
+	mElements.Draw( mpContext, UITheme::kMarginX, UITheme::kListRight, AT_LEFT, UITheme::kContentTop );
+
+	auto element = mElements.GetSelectedElement();
+	if( element == nullptr )
+	{
+		if( mElements.GetNumElements() == 0 )
 		{
-
-			if( mPVExists[ mElements.GetSelectedIndex() ] == 1 )
-			{
-				// Render Preview Image
-				glm::vec2	tl( PREVIEW_IMAGE_LEFT+2, BELOW_MENU_MIN+2 );
-				glm::vec2	wh( PREVIEW_IMAGE_WIDTH-4, PREVIEW_IMAGE_HEIGHT-4 );
-
-				if( mPreviewTexture == NULL || mElements.GetSelectedIndex() != mLastPreviewLoad )
-				{
-					mPreviewTexture = CNativeTexture::CreateFromPng( mPVFilename[ mElements.GetSelectedIndex() ], TexFmt_8888 );
-					mLastPreviewLoad = mElements.GetSelectedIndex();
-				}
-
-				mpContext->DrawRect( PREVIEW_IMAGE_LEFT, BELOW_MENU_MIN, PREVIEW_IMAGE_WIDTH, PREVIEW_IMAGE_HEIGHT, c32::Black );
-				mpContext->RenderTexture( mPreviewTexture, tl, wh, c32::White );
-			}
-			else if( mPVExists[ mElements.GetSelectedIndex() ] == -1 && mElements.GetSelectedIndex() < NUM_SAVESTATE_SLOTS )
-			{
-				mpContext->DrawRect( PREVIEW_IMAGE_LEFT, BELOW_MENU_MIN, PREVIEW_IMAGE_WIDTH, PREVIEW_IMAGE_HEIGHT, c32::Black );
-				mpContext->DrawRect( PREVIEW_IMAGE_LEFT+2, BELOW_MENU_MIN+2, PREVIEW_IMAGE_WIDTH-4, PREVIEW_IMAGE_HEIGHT-4, c32::Black );
-				mpContext->DrawTextAlign( PREVIEW_IMAGE_LEFT, PREVIEW_IMAGE_LEFT + PREVIEW_IMAGE_WIDTH, AT_CENTRE, BELOW_MENU_MIN+PREVIEW_IMAGE_HEIGHT/2, "No Preview Available", c32::White );
-			}
-			// Render Text 
-			const std::string& p_description = element->GetDescription();
-
-			mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-									 DESCRIPTION_AREA_TOP,
-									 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-									 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-									 p_description,
-									 DrawTextUtilities::TextWhite,
-									 VA_BOTTOM );
+			mpContext->DrawText( UITheme::kMarginX, UITheme::kContentTop + UITheme::kRowH, "No savestates found", UITheme::TextDim() );
 		}
+		return;
+	}
+
+	const u32 idx = mElements.GetSelectedIndex();
+	if( idx < NUM_SAVESTATE_SLOTS && mPVExists[ idx ] == 1 )
+	{
+		if( mPreviewTexture == nullptr || idx != mLastPreviewLoad )
+		{
+			mPreviewTexture = CNativeTexture::CreateFromPng( mPVFilename[ idx ], TexFmt_8888 );
+			mLastPreviewLoad = idx;
+		}
+		UITheme::DrawPreviewBox( mpContext, mPreviewTexture, 255, "No preview" );
+	}
+	else if( idx < NUM_SAVESTATE_SLOTS && mPVExists[ idx ] == -1 )
+	{
+		UITheme::DrawPreviewBox( mpContext, nullptr, 255, "Empty slot" );
+	}
+
+	if( deleteButtonTriggered )
+	{
+		UITheme::DrawInfo( mpContext, "Press Triangle to delete this savestate, or any other button to cancel." );
 	}
 	else
 	{
-		const char * title_text = mAccessType == AT_SAVING ? SAVING_STATUS_TEXT : LOADING_STATUS_TEXT;
-
-		s32 y = mpContext->GetScreenHeight() - (font_height / 2);
-		mpContext->DrawTextAlign( 0, mpContext->GetScreenWidth(), AT_CENTRE, y, title_text, mpContext->GetDefaultTextColour() );
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
-
-	if(deleteButtonTriggered)
-	  mpContext->DrawTextAlign(0,SCREEN_HEIGHT,AT_CENTRE,135,"Press Delete Button to delete this savestate",DrawTextUtilities::TextRed,DrawTextUtilities::TextWhite);
 }
 
 

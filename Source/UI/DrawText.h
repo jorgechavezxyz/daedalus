@@ -47,6 +47,8 @@ class CDrawText
 		static s32		GetTextWidth( EFont font, const std::string p_str )										{ return GetTextWidth( font, p_str, p_str.length() ); }
 
 		static s32		GetFontHeight( EFont font );
+		// Word-wrapped text within `width` pixels; returns the number of lines drawn.
+		static s32		RenderColumn( EFont font, s32 x, s32 y, u32 width, float scale, const std::string & str, c32 colour );
 
 		static void		Destroy();
 };

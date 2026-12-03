@@ -23,6 +23,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "UIComponent.h"
 #include "UIContext.h"
+#include "UITheme.h"
+#include <iterator>
 
 #include "DrawTextUtilities.h"
 
@@ -59,9 +61,18 @@ void	CUIComponentScreen::Update( float elapsed_time, const glm::vec2 & stick, u3
 
 void	CUIComponentScreen::Render()
 {
-	mpContext->ClearBackground();
-	mpContext->DrawTextAlign( 0, mpContext->GetScreenWidth(), AT_CENTRE, TITLE_HEADER, mTitle.c_str(), mpContext->GetDefaultTextColour() );
+	static const UITheme::Hint save_hints[] = {
+		{ UITheme::G_CROSS, "Save" }, { UITheme::G_CIRCLE, "Back" } };
+	static const UITheme::Hint load_hints[] = {
+		{ UITheme::G_CROSS, "Load" }, { UITheme::G_SQUARE, "Delete" }, { UITheme::G_CIRCLE, "Back" } };
+	const bool saving = mTitle == SAVING_TITLE_TEXT;
+
+	UITheme::DrawBackground( mpContext );
+	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
 	mComponent->Render();
+	UITheme::DrawTitleHeader( mpContext, mTitle.c_str(), nullptr );
+	if( saving )	UITheme::DrawFooter( mpContext, save_hints, std::size( save_hints ) );
+	else			UITheme::DrawFooter( mpContext, load_hints, std::size( load_hints ) );
 }
 
 bool	CUIComponentScreen::IsFinished() const

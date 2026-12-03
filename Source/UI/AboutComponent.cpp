@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "AboutComponent.h"
 
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include <iostream>
 #include "Graphics/ColourValue.h"
@@ -76,36 +77,29 @@ void	IAboutComponent::Update( float elapsed_time [[maybe_unused]], const glm::ve
 
 
 void	IAboutComponent::Render()
-{	
-	s16 text_top = SCREEN_HEIGHT / 4;
+{
+	const s32 line_height = mpContext->GetFontHeight() + 3 * multipler;
+	s32 y = UITheme::kContentTop + 30 * multipler;
 
-	const s16	line_height =  mpContext->GetFontHeight() + 2;
-	s16 y = text_top + 20;
-
-
-	std::string	version = "DaedalusX64";
-
-	std::string	date = DATE_TEXT + __DATE__;
-
-	// Make the Tile bold 
 	mpContext->SetFontStyle( CUIContext::FS_HEADING );
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, version.data(), DrawTextUtilities::TextWhite ); y += line_height;
-	
+	mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, y, DAEDALUS_VERSION_TEXT, UITheme::TextSelected() );
+	y += mpContext->GetFontHeight();
 	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
-		
-	y += line_height; // Spacer
 
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, date.data(), DrawTextUtilities::TextWhite ); y += line_height;
+	mpContext->DrawRect( SCREEN_WIDTH / 2 - 30 * multipler, y - 4 * multipler, 60 * multipler, 2 * multipler, UITheme::Accent() );
+	y += line_height;
 
+	static const std::string date = DATE_TEXT + __DATE__;
+	mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, y, date, UITheme::TextDim() );
+	y += line_height + 6 * multipler;
 
-	y += line_height; // Spacer
-
-	for (const auto& str : INFO_TEXT)
+	for( const auto& str : INFO_TEXT )
 	{
-		mpContext->DrawTextAlign(LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, str, DrawTextUtilities::TextWhite);
+		if( str[ 0 ] != '\0' )
+			mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, y, str, UITheme::Text() );
 		y += line_height;
 	}
 
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, URL_TEXT_1, DrawTextUtilities::TextGreen, c32( 255,255,255,160 ) );	y += line_height;
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, URL_TEXT_2, DrawTextUtilities::TextBlue, c32( 255,255,255,255 ) );	y += line_height;
+	mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, y, URL_TEXT_1, UITheme::Accent() );	y += line_height;
+	mpContext->DrawTextAlign( 0, SCREEN_WIDTH, AT_CENTRE, y, URL_TEXT_2, UITheme::Accent() );
 }

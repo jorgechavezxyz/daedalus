@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Base/Types.h"
 
 #include "Core/ROM.h"
+#include "RomFile/RomSettings.h"
 #include "Graphics/ColourValue.h"
 #include "Input/InputManager.h"
 #include "DrawTextUtilities.h"
@@ -30,6 +31,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "RomPreferencesScreen.h"
 #include "SelectedRomComponent.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include "UISetting.h"
 #include "UICommand.h"
@@ -47,7 +49,12 @@ class ISelectedRomComponent : public CSelectedRomComponent
 		virtual void				Update( float elapsed_time, const glm::vec2 & stick, u32 old_buttons, u32 new_buttons );
 		virtual void				Render();
 
-		virtual void				SetRomID( const RomID & rom_id )			{ mRomID = rom_id; }
+		virtual void				SetRomID( const RomID & rom_id )
+		{
+			mRomID = rom_id;
+			RomSettings settings;
+			mRomName = CRomSettingsDB::Get()->GetSettings( rom_id, &settings ) ? settings.GameName : std::string();
+		}
 
 	private:
 		void						EditPreferences();
@@ -61,6 +68,7 @@ class ISelectedRomComponent : public CSelectedRomComponent
 		CUIElementBag				mElements;
 
 		RomID						mRomID;
+		std::string					mRomName;
 };
 
 CSelectedRomComponent::CSelectedRomComponent( CUIContext * p_context )
@@ -81,13 +89,11 @@ ISelectedRomComponent::ISelectedRomComponent( CUIContext * p_context, std::funct
 :	CSelectedRomComponent( p_context )
 ,	OnStartEmulation( on_start_emulation )
 {
+	u32 i = mElements.Add(std::make_unique<CUICommandImpl>( std::bind(&ISelectedRomComponent::StartEmulation, this ), "Start Emulation", "Start emulating the selected rom." ) );
+	mElements.Add(std::make_unique<CUISpacer>( 6 ) );
 	mElements.Add( std::make_unique<CUICommandImpl>( std::bind(&ISelectedRomComponent::EditPreferences, this ), "Edit Preferences", "Edit various preferences for this rom." ) );
 	mElements.Add( std::make_unique<CUICommandImpl>( std::bind(&ISelectedRomComponent::AdvancedOptions, this ), "Advanced Options", "Edit advanced options for this rom." ) );
 	mElements.Add( std::make_unique<CUICommandImpl>( std::bind(&ISelectedRomComponent::CheatOptions, this ), "Cheats", "Enable and select cheats for this rom." ) );
-
-	mElements.Add(std::make_unique<CUISpacer>( 16 ) );
-
-	u32 i = mElements.Add(std::make_unique<CUICommandImpl>( std::bind(&ISelectedRomComponent::StartEmulation, this ), "Start Emulation", "Start emulating the selected rom." ) );
 
 	mElements.SetSelected( i );
 }
@@ -131,20 +137,19 @@ void	ISelectedRomComponent::Update( float elapsed_time[[maybe_unused]], const gl
 
 void	ISelectedRomComponent::Render()
 {
-	mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, BELOW_MENU_MIN );
-
-	auto element = mElements.GetSelectedElement();
-	if( element != NULL )
+	// Game name as a small heading above the actions
+	s32 top = UITheme::kContentTop;
+	if( !mRomName.empty() )
 	{
-		const auto p_description = element->GetDescription();
+		mpContext->DrawText( UITheme::kMarginX, top + UITheme::kRowH - 5 * multipler, mRomName, UITheme::Accent() );
+		top += UITheme::kRowH + 4 * multipler;
+	}
 
-		mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_TOP,
-								 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-								 p_description,
-								 DrawTextUtilities::TextWhite,
-								 VA_BOTTOM );
+	mElements.Draw( mpContext, UITheme::kMarginX, SCREEN_WIDTH - UITheme::kMarginX - 6 * multipler, AT_LEFT, top );
+
+	if( auto element = mElements.GetSelectedElement(); element != nullptr )
+	{
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
 }
 

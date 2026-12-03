@@ -36,6 +36,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Menu.h"
 #include "RomPreferencesScreen.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include "UISetting.h"
 #include "UICommand.h"
@@ -108,32 +109,29 @@ IPauseOptionsComponent::IPauseOptionsComponent( CUIContext * p_context,  std::fu
 ,	mOnResume( on_resume )
 ,	mOnReset( on_reset )
 {
-	mElements.Add(std::make_unique<CUISpacer>( 10 ) );
+	// Most used first: Resume is at the top and preselected.
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::OnResume, this ), "Resume", "Resume emulation." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::SaveState, this ), "Save State", "Save the current state." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::LoadState, this ), "Load / Delete State", "Restore or delete a previously saved state." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::TakeScreenshot,this ), "Take Screenshot", "Take a screenshot on resume." ) );
+	mElements.Add(std::make_unique<CUISpacer>( 6 ) );
 	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::EditPreferences, this), "Edit Preferences", "Edit various preferences for this rom."));
 	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::AdvancedOptions, this ), "Advanced Options", "Edit advanced options for this rom." ) );
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::CheatOptions, this ), "Cheats", "Edit advanced options for this rom." ) );
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::SaveState, this ), "Save State", "Save the current state." ) );
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::LoadState, this ), "Load/Delete State", "Restore or delete a previously saved state." ) );
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::TakeScreenshot,this ), "Take Screenshot", "Take a screenshot on resume." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::CheatOptions, this ), "Cheats", "Enable and select cheats for this rom." ) );
 
 #if defined (DAEDALUS_DEBUG_DISPLAYLIST) && defined (DAEDALUS_PSP)
 		mElements.Add( std::make_unique<CUICommandImpl>( std::bind(&IPauseOptionsComponent::DebugDisplayList, this ), "Debug Display List", "Debug display list on resume." ) );
 #endif
 
-#ifdef DAEDALUS_DEBUG_CONSOLE
-	//mElements.Add( new CUICommandImpl(std::bind(&IPauseOptionsComponent::CPU_DumpFragmentCache, this ), "Dump Fragment Cache", "Dump the contents of the dynarec fragment cache to disk." ) );
-	//	mElements.Add( new CUICommandImpl(std::bind(&IPauseOptionsComponent::CPU_ResetFragmentCache, this ), "Clear Fragment Cache", "Clear the contents of the dynarec fragment cache." ) );
-	//	mElements.Add( new CUICommandImpl(std::bind(&IPauseOptionsComponent::IPauseOptionsComponent::ProfileNextFrame, this ), "Profile Frame", "Profile the next frame on resume." ) );
-#endif
-
-	mElements.Add(std::make_unique<CUISpacer>( 16 ) );
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::OnResume, this ), "Resume Emulation", "Resume emulation." ) );
+	mElements.Add(std::make_unique<CUISpacer>( 6 ) );
 
 #ifdef DAEDALUS_DIALOGS
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::ExitConfirmation, this ), "Return to Main Menu", "Return to the main menu." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::ExitConfirmation, this ), "Return to Main Menu", "Stop this game and return to the main menu." ) );
 #else
-	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::OnReset, this ), "Return to Main Menu", "Return to the main menu." ) );
+	mElements.Add(std::make_unique<CUICommandImpl>(std::bind(&IPauseOptionsComponent::OnReset, this ), "Return to Main Menu", "Stop this game and return to the main menu." ) );
 #endif
+
+	mElements.SetSelected( 0 );
 }
 
 IPauseOptionsComponent::~IPauseOptionsComponent() {}
@@ -174,21 +172,11 @@ void	IPauseOptionsComponent::Update( float elapsed_time [[maybe_unused]], const 
 
 void	IPauseOptionsComponent::Render()
 {
+	mElements.Draw( mpContext, UITheme::kMarginX, SCREEN_WIDTH - UITheme::kMarginX - 6 * multipler, AT_LEFT, UITheme::kContentTop );
 
-	mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, BELOW_MENU_MIN );
-
-	auto element = mElements.GetSelectedElement();
-	if( element != nullptr )
+	if( auto element = mElements.GetSelectedElement(); element != nullptr )
 	{
-		const auto	p_description = element->GetDescription();
-
-		mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_TOP,
-								 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-								 p_description,
-								 DrawTextUtilities::TextWhite,
-								 VA_BOTTOM );
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
 }
 #ifdef DAEDALUS_DIALOGS

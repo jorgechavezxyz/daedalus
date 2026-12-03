@@ -23,12 +23,14 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "UIContext.h"
 #include "Menu.h"
+#include "UITheme.h"
 
 CUIElement::~CUIElement()
 {}
 
 CUIElementBag::CUIElementBag()
 :	mSelectedIdx( 0 )
+,	mScrollY( 0 )
 {}
 
 CUIElementBag::~CUIElementBag()
@@ -36,16 +38,57 @@ CUIElementBag::~CUIElementBag()
 }
 
 
-void CUIElementBag::Draw( CUIContext * context, s32 min_x, s32 max_x, EAlignType halign, s32 y ) const
+void CUIElementBag::Draw( CUIContext * context, s32 min_x, s32 max_x, EAlignType halign, s32 top ) const
 {
-	constexpr s32 MAXBOT = SCREEN_HEIGHT - 25;	//Only draw text above
+	// Vertical list from `top` down to the description box. Scrolls to keep the
+	// selected element (plus a row of context) in view and only draws rows that fit.
+	const s32 bottom = UITheme::kInfoTop - 2 * multipler;
+	const s32 visible_h = bottom - top;
 
-	for( auto i = 0; i < mElements.size(); ++i )
+	s32 total_h = 0;
+	s32 sel_top = 0;
+	s32 sel_h = 0;
+	for( u32 i = 0; i < mElements.size(); ++i )
+	{
+		const s32 h = mElements[ i ]->GetHeight( context );
+		if( i == mSelectedIdx ) { sel_top = total_h; sel_h = h; }
+		total_h += h;
+	}
+
+	if( total_h <= visible_h )
+	{
+		mScrollY = 0;
+	}
+	else
+	{
+		const s32 context_h = UITheme::kRowH;
+		if( sel_top - context_h < mScrollY )
+			mScrollY = sel_top - context_h;
+		if( sel_top + sel_h + context_h > mScrollY + visible_h )
+			mScrollY = sel_top + sel_h + context_h - visible_h;
+		if( mScrollY > total_h - visible_h ) mScrollY = total_h - visible_h;
+		if( mScrollY < 0 ) mScrollY = 0;
+	}
+
+	s32 y = top - mScrollY;
+	for( u32 i = 0; i < mElements.size(); ++i )
 	{
 		const auto& element = mElements[ i ];
+		const s32 h = element->GetHeight( context );
+		if( y >= top && y + h <= bottom )
+		{
+			element->Draw( context, min_x, max_x, halign, y, i == mSelectedIdx );
+		}
+		y += h;
+		if( y > bottom ) break;
+	}
 
-		if (y > LIST_TEXT_TOP && y < MAXBOT ) element->Draw( context, min_x, max_x, halign, y, i == mSelectedIdx );
-		y += element->GetHeight( context );
+	if( total_h > visible_h )
+	{
+		// Scrollbar in pixel units
+		const u32 rows_total = u32( total_h );
+		const u32 rows_visible = u32( visible_h );
+		UITheme::DrawScrollbar( context, SCREEN_WIDTH - 5 * multipler, top, visible_h, u32( mScrollY ), rows_visible, rows_total );
 	}
 }
 

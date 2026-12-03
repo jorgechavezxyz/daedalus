@@ -22,19 +22,31 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "DrawTextUtilities.h"
 #include "UICommand.h"
 #include "UIContext.h"
+#include "UITheme.h"
+
+#include <algorithm>
 
 
-u32		CUICommand::GetHeight( CUIContext * context ) const
+u32		CUICommand::GetHeight( CUIContext * context [[maybe_unused]] ) const
 {
-	return context->GetFontHeight() + 2;
+	return UITheme::kRowH;
 }
 
-void	CUICommand::Draw( CUIContext * context, s32 min_x, s32 max_x, EAlignType halign, s32 y, bool selected ) const
+void	CUICommand::Draw( CUIContext * context, s32 min_x, s32 max_x, EAlignType halign [[maybe_unused]], s32 y, bool selected ) const
 {
-	const c32	colour = !IsSelectable() ? DrawTextUtilities::TextWhiteDisabled : 
-						selected ? context ->GetSelectedTextColour() :
-						context->GetDefaultTextColour();
+	// Commands are always left-aligned like settings rows, for one consistent list style.
+	if( selected && IsSelectable() )
+	{
+		UITheme::DrawSelectionBand( context, 0, y, std::min<s32>( SCREEN_WIDTH, max_x + UITheme::kMarginX ), UITheme::kRowH );
+	}
 
-	const auto font_height = context->GetFontHeight();
-	context->DrawTextAlign( min_x, max_x, halign, y + context->GetFontHeight(), mName.c_str(), colour );
+	const c32 colour = !IsSelectable() ? UITheme::TextDim() :
+					   selected ? UITheme::TextSelected() : UITheme::Text();
+
+	const s32 baseline = y + UITheme::kRowH - 5 * multipler;
+	context->DrawText( min_x, baseline, mName, colour );
+	if( selected && IsSelectable() )
+	{
+		context->DrawTextAlign( min_x, max_x, AT_RIGHT, baseline, ">", UITheme::Accent() );
+	}
 }

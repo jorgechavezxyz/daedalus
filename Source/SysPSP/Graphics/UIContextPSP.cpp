@@ -34,6 +34,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "UI/UIContext.h"
 #include "Utility/Translate.h"
 #include "UI/DrawTextUtilities.h"
+#include "UI/UITheme.h"
 
 
 #define GL_TRUE                           1
@@ -99,8 +100,8 @@ class IUIContext : public CUIContext
 		virtual u32					GetScreenWidth() const				{ return BACKGROUND_WIDTH; }
 		virtual u32					GetScreenHeight() const				{ return BACKGROUND_HEIGHT; }
 
-		virtual c32					GetDefaultTextColour() const		{ return DrawTextUtilities::TextWhite; }
-		virtual c32					GetSelectedTextColour() const		{ return mColourPulser.GetCurrentColour(); }
+		virtual c32					GetDefaultTextColour() const		{ return UITheme::Text(); }
+		virtual c32					GetSelectedTextColour() const		{ return UITheme::TextSelected(); }
 
 		virtual void				Update( float elapsed_time );
 
@@ -237,7 +238,15 @@ void	IUIContext::DrawRect( s32 x, s32 y, u32 w, u32 h, c32 colour )
 	sceGuDisable(GU_TEXTURE_2D);
 
 	sceGuDisable(GU_ALPHA_TEST);
-	sceGuDisable(GU_BLEND);
+	if( colour.GetA() < 255 )
+	{
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	}
+	else
+	{
+		sceGuDisable(GU_BLEND);
+	}
 
 
 	alignas(DATA_ALIGN) glm::mat4 identity = glm::mat4(1.0f);  // Create an identity matrix
@@ -265,7 +274,15 @@ void	IUIContext::DrawLine( s32 x0, s32 y0, s32 x1, s32 y1, c32 colour )
 	sceGuDisable(GU_TEXTURE_2D);
 
 	sceGuDisable(GU_ALPHA_TEST);
-	sceGuDisable(GU_BLEND);
+	if( colour.GetA() < 255 )
+	{
+		sceGuEnable(GU_BLEND);
+		sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+	}
+	else
+	{
+		sceGuDisable(GU_BLEND);
+	}
 
 	alignas(DATA_ALIGN) glm::mat4 identity = glm::mat4(1.0f);  // Create an identity matrix
 	sceGuSetMatrix( GU_PROJECTION, reinterpret_cast< const ScePspFMatrix4 * >( glm::value_ptr(identity) ) );
@@ -384,27 +401,18 @@ namespace
 
 
 
-s32		IUIContext::DrawTextArea( s32 left, s32 top, u32 width [[maybe_unused]], u32 height, const std::string& text, c32 colour, EVerticalAlign vertical_align )
+s32		IUIContext::DrawTextArea( s32 left, s32 top, u32 width, u32 height, const std::string& text, c32 colour, EVerticalAlign vertical_align )
 {
-	const u32			font_height( CDrawText::GetFontHeight( mCurrentFont ) );
-	u32					length = text.length();
-	std::vector<u32>	lengths;
-	bool				match = false;
-	// DrawTextUtilities::WrapText( mCurrentFont, width, Translate_Strings( text, length ), length, lengths, match );
-
-	s32 x =  left;
-	s32 y = VerticalAlign( vertical_align, top, height, lengths.size() * font_height );
-
-	// Our built-in auto-linebreaking can't handle unicodes.
-	// Fall back to use intrafont's manual linebreaking feature
-	if( match )
+	// Word-wrapped by intraFont at the small UI scale.
+	const float	scale = UITheme::kSmallScale;
+	const s32	line_h = s32( CDrawText::GetFontHeight( mCurrentFont ) * scale ) + 2;
+	s32 y = top + line_h;
+	if( vertical_align == VA_BOTTOM )
 	{
-		y += font_height;
-		DrawTextScale( x, y, 0.8f, text, length, colour );
-		y += 2;
-		return y - top;
+		y = top + s32( height ) - line_h;
 	}
-	return y - top;
+	const s32 lines = CDrawText::RenderColumn( mCurrentFont, left, y, width, scale, text, colour );
+	return lines * line_h;
 }
 
 

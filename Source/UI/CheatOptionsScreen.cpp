@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "CheatOptionsScreen.h"
 #include "Menu.h"
 #include "UIContext.h"
+#include "UITheme.h"
 #include "UIScreen.h"
 #include "UISetting.h"
 #include "UISpacer.h"
@@ -204,6 +205,11 @@ void	ICheatOptionsScreen::Update( float elapsed_time [[maybe_unused]], const glm
 {
 	if(old_buttons != new_buttons)
 	{
+		if( new_buttons & PSP_CTRL_CIRCLE )
+		{
+			OnCancel();
+			return;
+		}
 		if( new_buttons & PSP_CTRL_UP )
 		{
 			mElements.SelectPrevious();
@@ -235,41 +241,21 @@ void	ICheatOptionsScreen::Update( float elapsed_time [[maybe_unused]], const glm
 
 void	ICheatOptionsScreen::Render()
 {
-	mpContext->ClearBackground();
+	static const UITheme::Hint hints[] = {
+		{ UITheme::G_DPAD_LR, "Change" }, { UITheme::G_CROSS, "Select" }, { UITheme::G_CIRCLE, "Cancel" } };
 
-
- s16		y;
-
-	const auto title_text = "Cheat Options";
-	mpContext->SetFontStyle( CUIContext::FS_HEADING );
-	u32		heading_height = mpContext->GetFontHeight();
-	y = MENU_TOP + heading_height;
-	mpContext->DrawTextAlign( LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, y, title_text, mpContext->GetDefaultTextColour() ); y += heading_height;
+	UITheme::DrawBackground( mpContext );
 	mpContext->SetFontStyle( CUIContext::FS_REGULAR );
 
-	y += 6;
+	mElements.Draw( mpContext, UITheme::kMarginX, SCREEN_WIDTH - UITheme::kMarginX - 6 * multipler, AT_LEFT, UITheme::kContentTop );
 
-	// Very basic scroller for cheats, note ROM title is disabled since it overlaps when scrolling - FIX ME
-	if( mElements.GetSelectedIndex() > 1 )
-		mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, BELOW_MENU_MIN - mElements.GetSelectedIndex()*11 );
-	else
-		mElements.Draw( mpContext, LIST_TEXT_LEFT, LIST_TEXT_WIDTH, AT_CENTRE, BELOW_MENU_MIN - mElements.GetSelectedIndex());
-
-	//mElements.Draw( mpContext, TEXT_AREA_LEFT, TEXT_AREA_RIGHT, AT_CENTRE, y );
-
-	auto	element = mElements.GetSelectedElement();
-	if( element != NULL )
+	if( auto element = mElements.GetSelectedElement(); element != nullptr )
 	{
-		const auto	p_description = element->GetDescription();
-
-		mpContext->DrawTextArea( DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_TOP,
-								 DESCRIPTION_AREA_RIGHT - DESCRIPTION_AREA_LEFT,
-								 DESCRIPTION_AREA_BOTTOM - DESCRIPTION_AREA_TOP,
-								 p_description,
-								 DrawTextUtilities::TextWhite,
-								 VA_BOTTOM );
+		UITheme::DrawInfo( mpContext, element->GetDescription() );
 	}
+
+	UITheme::DrawTitleHeader( mpContext, "Cheats", mRomName.c_str() );
+	UITheme::DrawFooter( mpContext, hints, std::size( hints ) );
 }
 
 
