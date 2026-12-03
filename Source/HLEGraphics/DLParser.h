@@ -32,5 +32,8 @@ void DLParser_Finalise();
 
 const u32 kUnlimitedInstructionCount = u32( ~0 );
 u32 DLParser_Process(u32 instruction_limit = kUnlimitedInstructionCount, DLDebugOutput * debug_output = nullptr);
+// A display list can wait at a self-branch until the CPU rewrites it (PSP64).
+bool DLParser_IsSuspended();
+bool DLParser_ResumeIfReleased();
 
 #endif // HLEGRAPHICS_DLPARSER_H_

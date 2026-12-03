@@ -172,6 +172,7 @@ volatile u32 gAutoloadDLCmd1 = 0;
 volatile u32 gAutoloadDLCount = 0;
 volatile s32 gAutoloadDLDepth = -1;
 volatile u32 gAutoloadDLSelfBranchCount = 0;
+volatile u32 gAutoloadDLSelfBranchAddr = 0;
 #endif
 
        SImageDescriptor g_TI = { G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0 };
@@ -249,6 +250,25 @@ inline bool	DLParser_FetchNextCommand( MicroCodeCommand * p_command )
 //*****************************************************************************
 //
 //*****************************************************************************
+// Display list suspended at a self-branch (see DLParser_GBI1_DL).
+// Copyright (C) 2026 jorgechavezxyz (PSP64)
+static bool	gDLSuspended = false;
+static u32	gDLSuspendAddress = 0;
+static u32	gDLSuspendCmd0 = 0;
+static u32	gDLSuspendCmd1 = 0;
+static u32	gDLSuspendVIs = 0;
+static const u32 kDLSuspendMaxVIs = 60;	// give up after a second and drop the rest of the list, as before
+
+static void DLParser_SuspendAt( u32 address, u32 cmd0, u32 cmd1 )
+{
+	gDLSuspended = true;
+	gDLSuspendAddress = address;
+	gDLSuspendCmd0 = cmd0;
+	gDLSuspendCmd1 = cmd1;
+	gDLSuspendVIs = 0;
+	gDlistStack.address[gDlistStackPointer] = address;	// re-fetch this command on resume
+}
+
 inline void DLParser_PopDL()
 {
 	DL_PF("    Returning from DisplayList: level=%d", gDlistStackPointer+1);
@@ -449,6 +469,9 @@ static u32 DLParser_ProcessDList(u32 instruction_limit)
 
 		DL_END_INSTR();
 
+		if( gDLSuspended )
+			break;
+
 #ifdef DAEDALUS_DEBUG_DISPLAYLIST
 		// Note: make sure have frame skip disabled for the dlist debugger to work
 		if( instruction_limit != kUnlimitedInstructionCount )
@@ -522,7 +545,8 @@ u32 DLParser_Process(u32 instruction_limit, DLDebugOutput * debug_output)
 
 	CTextureCache::Get()->PurgeOldTextures();
 
-	// Initialise stack
+	// Initialise stack (a new task replaces any list still waiting at a self-branch)
+	gDLSuspended = false;
 	gDlistStackPointer=0;
 	gDlistStack.address[0] = (u32)pTask->t.data_ptr;
 	gDlistStack.limit = -1;
@@ -550,6 +574,8 @@ u32 DLParser_Process(u32 instruction_limit, DLDebugOutput * debug_output)
 		gRenderer->BeginScene();
 		count = DLParser_ProcessDList(instruction_limit);
 		gRenderer->EndScene();
+		if( gDLSuspended )
+			return count;	// task stays running until DLParser_ResumeIfReleased finishes it
 	}
 	else
 	{
@@ -576,6 +602,39 @@ u32 DLParser_Process(u32 instruction_limit, DLDebugOutput * debug_output)
 #endif
 
 	return count;
+}
+
+bool DLParser_IsSuspended()
+{
+	return gDLSuspended;
+}
+
+// Called once per VI while a list is suspended. Returns true when the list has run to the end.
+bool DLParser_ResumeIfReleased()
+{
+	if( !gDLSuspended )
+		return true;
+	const u32 * cmd = reinterpret_cast<const u32 *>( g_pu8RamBase + gDLSuspendAddress );
+	const bool released = cmd[0] != gDLSuspendCmd0 || cmd[1] != gDLSuspendCmd1;
+	if( !released )
+	{
+		if( ++gDLSuspendVIs < kDLSuspendMaxVIs )
+			return false;
+		// Never released: skip past the wait so the task can end.
+		gDlistStack.address[gDlistStackPointer] = gDLSuspendAddress + 8;
+		DLParser_PopDL();
+	}
+	gDLSuspended = false;
+	if( gDlistStackPointer >= 0 )
+	{
+		gRenderer->BeginScene();
+		DLParser_ProcessDList( kUnlimitedInstructionCount );
+		gRenderer->EndScene();
+	}
+	if( gDLSuspended )
+		return false;	// waiting again further down the list
+	gGraphicsPlugin->UpdateScreen();
+	return true;
 }
 
 //*****************************************************************************

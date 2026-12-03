@@ -43,6 +43,7 @@ extern bool gAutoloadRspLog;
 #include "Ultra/ultra_sptask.h"
 #include "HLEAudio/AudioPlugin.h"
 #include "HLEGraphics/GraphicsPlugin.h"
+#include "HLEGraphics/DLParser.h"
 #include "Utility/BatchTest.h"
 
 #include "Debug/PrintOpCode.h"
@@ -260,6 +261,17 @@ EProcessResult RSP_HLE_Hvqm(OSTask * task)
 void RSP_HLE_Reset()
 {}
 
+// Once per VI: continue a graphics task whose display list waits for the CPU.
+// Copyright (C) 2026 jorgechavezxyz (PSP64)
+void RSP_HLE_PollSuspended()
+{
+	if( !DLParser_IsSuspended() || !DLParser_ResumeIfReleased() )
+		return;
+	Memory_MI_SetRegisterBits( MI_INTR_REG, MI_INTR_DP );
+	R4300_Interrupt_UpdateCause3();
+	RSP_HLE_Finished( SP_STATUS_TASKDONE|SP_STATUS_BROKE|SP_STATUS_HALT );
+}
+
 void RSP_HLE_ProcessTask()
 {
 	OSTask * pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
@@ -292,6 +304,8 @@ void RSP_HLE_ProcessTask()
 				return;
 			}
 			{ BENCH_SCOPE( BENCH_GFX ); result = RSP_HLE_Graphics(); }
+			if( DLParser_IsSuspended() )
+				result = PR_STARTED;	// RSP stays busy until the list is released (see RSP_HLE_PollSuspended)
 			break;
 
 		case M_AUDTASK:

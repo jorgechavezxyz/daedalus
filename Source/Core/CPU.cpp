@@ -686,6 +686,7 @@ void CPU_HANDLE_COUNT_INTERRUPT()
 	{
 	case CPU_EVENT_VBL:
 		{
+			RSP_HLE_PollSuspended();
 			//Todo: Work on VI_INTR_CYCLES should be 62500 * (60/Real game FPS)
 			u32 vertical_sync_reg = Memory_VI_GetRegister( VI_V_SYNC_REG );
 			if (vertical_sync_reg == 0)
