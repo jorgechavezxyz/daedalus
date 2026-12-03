@@ -284,8 +284,19 @@ void DLParser_GBI1_DL( MicroCodeCommand command )
 	// TODO: Add proper check for the pc stacklist size, it should be 10 for F3D and 18 for F3DEX
 	DAEDALUS_ASSERT( gDlistStackPointer < 9, "Dlist array is getting too deep" );
 
-	// TODO
-	DAEDALUS_ASSERT( gDlistStack.address[gDlistStackPointer] != address + 8, "DL: Infinite loop detected" );
+	// A no-push jump back to the command just fetched never lets an HLE task
+	// finish. Treat this degenerate self-branch as the end of the current list.
+	// Copyright (C) 2026 jorgechavezxyz (PSP64 Gauntlet Legends workaround)
+	if( command.dlist.param == G_DL_NOPUSH &&
+		gDlistStack.address[gDlistStackPointer] == address + 8 )
+	{
+		#ifdef DAEDALUS_AUTOLOAD
+		gAutoloadDLSelfBranchCount = gAutoloadDLSelfBranchCount + 1;
+		#endif
+		DL_PF( "    Ignoring infinite self-branch at 0x%08x", address );
+		DLParser_PopDL();
+		return;
+	}
 
 	DL_PF("    Address=0x%08x %s", address, (command.dlist.param==G_DL_NOPUSH)? "Jump" : (command.dlist.param==G_DL_PUSH)? "Push" : "?");
 	DL_PF("    \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/ \\/");
