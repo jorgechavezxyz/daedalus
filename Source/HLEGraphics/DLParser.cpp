@@ -173,6 +173,7 @@ volatile u32 gAutoloadDLCount = 0;
 volatile s32 gAutoloadDLDepth = -1;
 volatile u32 gAutoloadDLSelfBranchCount = 0;
 volatile u32 gAutoloadDLSelfBranchAddr = 0;
+extern bool gAutoloadRspLog;
 #endif
 
        SImageDescriptor g_TI = { G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, 0 };
@@ -1120,6 +1121,14 @@ void Clear_N64DepthBuffer( MicroCodeCommand command )
 //*****************************************************************************
 void DLParser_FillRect( MicroCodeCommand command )
 {
+#ifdef DAEDALUS_AUTOLOAD
+	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+	{
+		fprintf( f, "fillrect %u,%u-%u,%u ci=%08x ciw=%u di=%08x fmt=%u cycle=%u\n", command.fillrect.x0, command.fillrect.y0, command.fillrect.x1, command.fillrect.y1,
+			g_CI.Address, g_CI.Width, g_DI.Address, g_CI.Format, gRDPOtherMode.cycle_type );
+		fclose( f );
+	}
+#endif
 	//Always clear Zbuffer if Depthbuffer is selected //Corn
 	if (g_DI.Address == g_CI.Address)
 	{

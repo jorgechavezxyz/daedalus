@@ -727,11 +727,27 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 		if( !is_shown( shown[0] ) && !is_shown( shown[1] ) )
 			return;
 		const u32 lines = ( (u32)imageW * imageH ) / vi_width;
+#ifdef DAEDALUS_AUTOLOAD
+		{
+			extern bool gAutoloadRspLog;
+			if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+			{
+				fprintf( f, "bglinear lines=%u vi=%.1fx%.1f vstart=%08x hstart=%08x yscale=%08x xscale=%08x origin=%08x ci=%08x\n", lines,
+					(f32)uViWidth, (f32)uViHeight, Memory_VI_GetRegister( VI_V_START_REG ), Memory_VI_GetRegister( VI_H_START_REG ),
+					Memory_VI_GetRegister( VI_Y_SCALE_REG ), Memory_VI_GetRegister( VI_X_SCALE_REG ), origin, g_CI.Address );
+				fclose( f );
+			}
+		}
+#endif
 		ti.SetWidth( vi_width );
 		ti.SetHeight( lines );
 		ti.SetPitch( vi_width * 2 );
 		std::shared_ptr<CNativeTexture> linear = gRenderer->LoadTextureDirectly( ti );
+		// A copy is plain memory traffic: the 436-wide scissor set for drawing must not crop it.
+		gRenderer->SetScissor( 0, 0, vi_width, lines );
 		gRenderer->Draw2DTexture( 0.0f, 0.0f, (f32)vi_width, (f32)lines, 0.0f, 0.0f, (f32)vi_width, (f32)lines, linear );
+		if( scissors.left < scissors.right && scissors.top < scissors.bottom )
+			gRenderer->SetScissor( scissors.left, scissors.top, scissors.right, scissors.bottom );
 		return;
 	}
 
