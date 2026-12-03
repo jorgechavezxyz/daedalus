@@ -17,9 +17,13 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 - Resident Evil 2 (2026-12-03, 3b9be6e5 + f995f13f): video ucodes are ported and routed by ucode checksum; the resize
   ucode (0x450f) produces a correct 436-wide screen in RDRAM, which the game copies with a 512-wide S2DEX BgCopy used as
   a linear memcpy. Drawing that copy at the VI width makes the legal screen readable in PPSSPP (was sheared noise).
-  Still open: the logo is cut off at the top (vertical position), the N64 logo after it is tiny, the decode/fill video
-  ucodes (0x3b44/0x3d84) were not seen in the first 75 s, the FMV intro and in-game backgrounds (which likely use the
-  same copy) are untested beyond the legal screen, and the "whole game skewed" report needs a scripted run into gameplay.
+  f18d13e7: the copy ignores the game's scissor, so the logo is no longer cut off. 416fb83a: the interpreter now skips
+  RE2's counting idle loop (`b self; daddiu a0,a0,1`), so it runs at ~58 VI/s instead of 5.6. Still open: after the
+  legal screen (~VI 960) the game stops submitting graphics tasks and never continues (audio keeps running; same with
+  or without the idle skip and with or without pad input). The main loop waits for a message the game's scheduler only
+  sends when its own task slot 1 reaches state 3; it sits at state 7, and the next scene's threads are created but never
+  started. Cause not found yet (no pending RSP/RDP/PI work at the stall). The FMV ucodes (0x3b44/0x3d84), the intro and
+  gameplay are therefore untested. The dynarec also lacks this idle-loop skip (SHACK_COPYREG is not handled).
 - Gauntlet Legends streams its display list: a no-push `G_DL` to itself (`DE010000` at `0x00211B58`) parks the RSP until the CPU rewrites that command with a no-op. Fixed 2026-12-03 (6c8737ee): the list is suspended there and resumed on a later VI once the command changes. PPSSPP interpreter now shows the title/licence screen with the 3D cube at ~65 s (was black; v12 hung at VI 448). Still slow in the interpreter (~3 VI/s after VI 448), gameplay and audio (MusyX) untested, and no JPCSP or PSP run yet.
 - A fresh PPSSPP interpreter run of the rebuilt v12 test control (with capture logging) reproduced the VI 448 stall at PC `0xE009F64C`; it captured one screenshot request at VI 300, triggered at VI 450, and did not advance afterward. The existing PSP64 test build previously reached VI 576 with the GBI1 guard but still rendered a black framebuffer. There is no passing visual result yet.
 - The automated `Tools/regress.py` launch path is not usable in this Codex sandbox: direct `Popen` exits in about 0.4 seconds after PPSSPP's Vulkan probe and never writes `autoload.log`. Opening the same staged EBOOT through PPSSPP's UI starts it correctly. The sandbox also blocks `pgrep`/`ps` process inspection; Activity Monitor was used to verify idle state. No paired automated A/B result has been collected here.
