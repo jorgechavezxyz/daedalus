@@ -21,6 +21,12 @@ Source/tmp
 .vscode/tasks.json
 *build
 *build_*
+# Local PSP64 validation outputs Copyright (C) 2026 jorgechavezxyz
+build-psp64-*/
+install-psp64-release/
+packages/
+regression-preflight*/
+jpcsp-private/
 .vs/
 *.cia
 *.3dsx
