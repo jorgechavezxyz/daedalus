@@ -668,6 +668,17 @@ void DLParser_S2DEX_SelectDl( MicroCodeCommand command  [[maybe_unused]])
 //*****************************************************************************
 void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 {
+#ifdef DAEDALUS_AUTOLOAD
+	{
+		extern bool gAutoloadRspLog;
+		const uObjScaleBg *b = (const uObjScaleBg*)(g_pu8RamBase + RDPSegAddr(command.inst.cmd1));
+		if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+		{
+			fprintf( f, "BgCopy img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
+			fclose( f );
+		}
+	}
+#endif
 	const uObjScaleBg *objBg = (const uObjScaleBg*)(g_pu8RamBase + RDPSegAddr(command.inst.cmd1));
 	Load_BgSprite( objBg );
 
@@ -699,6 +710,31 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 	ti.SetTLutFormat(kTT_RGBA16);
 
 
+	// A full-width BgCopy into a colour image wider than the VI shows is a linear memory
+	// copy: the source rows really have the VI width (Resident Evil 2 copies its decoded
+	// 436-wide screens this way with a fake 512-wide "image"). Draw it at the VI width.
+	// Copyright (C) 2026 jorgechavezxyz (PSP64)
+	const u32 vi_width = Memory_VI_GetRegister( VI_WIDTH_REG ) & 0xFFF;
+	if( imageX == 0 && imageY == 0 && frameX == 0 && frameY == 0 && frameW == imageW &&
+		g_CI.Width == imageW && vi_width > 0 && vi_width < imageW && objBg->imageSiz == G_IM_SIZ_16b )
+	{
+		// Only buffers the VI shows (double buffered: remember the last two origins);
+		// copies into off-screen work buffers must not reach the PSP screen.
+		static u32 shown[2] = { 0, 0 };
+		const u32 origin = Memory_VI_GetRegister( VI_ORIGIN_REG ) & 0x00FFFFFF;
+		if( origin != shown[0] ) { shown[1] = shown[0]; shown[0] = origin; }
+		const auto is_shown = [&]( u32 o ) { return o >= g_CI.Address && o < g_CI.Address + 0x2000; };
+		if( !is_shown( shown[0] ) && !is_shown( shown[1] ) )
+			return;
+		const u32 lines = ( (u32)imageW * imageH ) / vi_width;
+		ti.SetWidth( vi_width );
+		ti.SetHeight( lines );
+		ti.SetPitch( vi_width * 2 );
+		std::shared_ptr<CNativeTexture> linear = gRenderer->LoadTextureDirectly( ti );
+		gRenderer->Draw2DTexture( 0.0f, 0.0f, (f32)vi_width, (f32)lines, 0.0f, 0.0f, (f32)vi_width, (f32)lines, linear );
+		return;
+	}
+
 	std::shared_ptr<CNativeTexture> texture = gRenderer->LoadTextureDirectly(ti);
 	
 	// #ifdef DAEDALUS_CTR
@@ -715,6 +751,17 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 //*****************************************************************************
 void DLParser_S2DEX_Bg1cyc( MicroCodeCommand command )
 {
+#ifdef DAEDALUS_AUTOLOAD
+	{
+		extern bool gAutoloadRspLog;
+		const uObjScaleBg *b = (const uObjScaleBg*)(g_pu8RamBase + RDPSegAddr(command.inst.cmd1));
+		if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+		{
+			fprintf( f, "Bg1cyc img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
+			fclose( f );
+		}
+	}
+#endif
 	if( g_ROM.GameHacks == ZELDA_MM )
 		return;
 
