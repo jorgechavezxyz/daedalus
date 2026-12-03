@@ -15,11 +15,15 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 - Factor 5 graphics (Indiana Jones, Battle for Naboo): branch f5-ucode, uncommitted. Intros draw in PPSSPP; some
   frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
 - Resident Evil 2 movie ucodes: patch not applied (detection must run before the graphics HLE).
-- Gauntlet Legends hits a graphics-task self-branch at VI 448: GBI1 `G_DL` command `DE010000` jumps to its own address (`0x00211B58`), leaving the HLE task unable to return. The PIF trace shows the expected mempak ID/index reads, index-table writes, and zero-filled directory reads; the PIF hypothesis is ruled out. A GBI1 self-branch guard now pops the list so the emulator can continue. PPSSPP reached VI 576 afterward, but the captured framebuffer remained black. The game is not visually fixed; further rendering diagnosis is needed.
+- Gauntlet Legends streams its display list: a no-push `G_DL` to itself (`DE010000` at `0x00211B58`) parks the RSP until the CPU rewrites that command with a no-op. Fixed 2026-12-03 (6c8737ee): the list is suspended there and resumed on a later VI once the command changes. PPSSPP interpreter now shows the title/licence screen with the 3D cube at ~65 s (was black; v12 hung at VI 448). Still slow in the interpreter (~3 VI/s after VI 448), gameplay and audio (MusyX) untested, and no JPCSP or PSP run yet.
 - A fresh PPSSPP interpreter run of the rebuilt v12 test control (with capture logging) reproduced the VI 448 stall at PC `0xE009F64C`; it captured one screenshot request at VI 300, triggered at VI 450, and did not advance afterward. The existing PSP64 test build previously reached VI 576 with the GBI1 guard but still rendered a black framebuffer. There is no passing visual result yet.
 - The automated `Tools/regress.py` launch path is not usable in this Codex sandbox: direct `Popen` exits in about 0.4 seconds after PPSSPP's Vulkan probe and never writes `autoload.log`. Opening the same staged EBOOT through PPSSPP's UI starts it correctly. The sandbox also blocks `pgrep`/`ps` process inspection; Activity Monitor was used to verify idle state. No paired automated A/B result has been collected here.
 - Ocarina of Time hung under the overnight test script, with and without the fixes; likely a shared save file in the
   script, not confirmed.
+
+- First start without a `Roms` or `SaveStates` folder ended the program ~2 s after boot. Fixed 2026-12-03 (a9c29991).
+- Savestate load list showed "Empty slot" / wrong previews and Triangle-delete did nothing. Fixed 2026-12-03 (a2c0d456), checked in PPSSPP with fixture slots.
+- Paper Mario is not hung in the PPSSPP interpreter; it runs at ~6 VI/s there (fine on the JPCSP recompiler).
 
 ## Not verified
 - Savestate save/load with the FPR upper halves.
