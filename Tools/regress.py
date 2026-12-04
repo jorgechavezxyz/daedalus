@@ -285,14 +285,20 @@ def main() -> int:
         shots_aligned = (len(trig_a) == len(trig_b) >= 1 and
                          all(abs(x - y) <= 16 for x, y in zip(trig_a, trig_b)) and
                          len(ares["shots"]) == len(bres["shots"]) >= 1)
+        n_pairs = len(ares["shots"])
         if shots_aligned:
-            for x, y in zip(ares["shots"], bres["shots"]):
+            for i, (x, y) in enumerate(zip(ares["shots"], bres["shots"])):
+                # The last capture can be cut off when the run is stopped while PPSSPP writes it.
+                if i == n_pairs - 1 and n_pairs > 1 and (x.stat().st_size == 0 or y.stat().st_size == 0):
+                    shot_diffs.append(f"skipped {x.name}: empty file on one side (run ended while writing)")
+                    n_pairs -= 1
+                    continue
                 cmp = subprocess.run([sys.executable, str(PNG_DIFF), str(x), str(y)], capture_output=True, text=True)
                 shot_diffs.append(cmp.stdout.strip() if cmp.returncode == 0 else "diff-error")
         else:
             shot_diffs.append(f"unaligned captures: files {len(ares['shots'])}/{len(bres['shots'])}, triggers {ares['shot_triggers']}/{bres['shot_triggers']}")
-        parsed = [re.search(r"mean_abs=([0-9.]+) changed=([0-9.]+)%", d) for d in shot_diffs]
-        screenshot_ok = shots_aligned and len(parsed) == len(ares["shots"]) and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
+        parsed = [re.search(r"mean_abs=([0-9.]+) changed=([0-9.]+)%", d) for d in shot_diffs if not d.startswith("skipped ")]
+        screenshot_ok = shots_aligned and len(parsed) == n_pairs and all(m and float(m.group(1)) <= 1.0 and float(m.group(2)) <= 1.0 for m in parsed)
         common_vis = sorted(set(vi for vi, _ in ares["milestones"]) & set(vi for vi, _ in bres["milestones"]))
         common_vi = common_vis[-1] if common_vis else None
         host_a = next((ms for vi, ms in reversed(ares["milestones"]) if vi == common_vi), None)
