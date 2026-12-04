@@ -177,6 +177,37 @@ void CPU_SkipToNextEvent()
 	gCPUState.Events[ 0 ].mCount = 1;
 }
 
+// Idle loop that counts its spins (Resident Evil 2: 0x80000518 b self / daddiu a0,a0,1). Only an
+// unconditional branch (BEQ r,r) to itself whose delay slot is [D]ADDIU r,r,imm: in a conditional
+// branch the register may end the loop.
+bool CPU_IsCountingIdleLoop( u32 branch_op, u32 delay_op )
+{
+	const u32 delay_rt = ( delay_op >> 16 ) & 0x1f;
+	return ( branch_op >> 26 ) == 0x04 &&
+		   ( ( branch_op >> 21 ) & 0x1f ) == ( ( branch_op >> 16 ) & 0x1f ) &&
+		   ( ( delay_op >> 26 ) == 0x19 || ( delay_op >> 26 ) == 0x09 ) &&
+		   ( ( delay_op >> 21 ) & 0x1f ) == delay_rt && delay_rt != 0;
+}
+
+// Skip such a loop like a nop idle loop, but add one increment per skipped iteration (2 ops
+// each) so the counter ends where the full loop would have left it. Called with the branch
+// executed and the delay slot still to run, from the interpreter and from dynarec code (which
+// has written its cached registers back first).
+void CPU_SkipCountingIdleLoop( u32 delay_op )
+{
+	if( gCPUState.NumEvents == 0 || gCPUState.Events[ 0 ].mCount <= 1 )
+		return;
+
+	const u32 reg = ( delay_op >> 16 ) & 0x1f;
+	const s64 imm = (s16)( delay_op & 0xffff );
+	const s64 iters = (s64)( ( gCPUState.Events[ 0 ].mCount - 1 ) / ( 2 * COUNTER_INCREMENT_PER_OP ) );
+	if( ( delay_op >> 26 ) == 0x19 )
+		gGPR[ reg ]._s64 += imm * iters;									// DADDIU
+	else
+		gGPR[ reg ]._s64 = (s64)(s32)( gGPR[ reg ]._s32_0 + (s32)( imm * iters ) );	// ADDIU
+	CPU_SkipToNextEvent();
+}
+
 static void CPU_ResetEventList()
 {
 	gCPUState.Events[ 0 ].mCount     = kInitialVIInterruptCycles;

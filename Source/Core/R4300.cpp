@@ -166,20 +166,9 @@ inline void SpeedHack(u32 pc, u32 new_pc)
 		// Skip it like the nop case, but add one increment per skipped iteration (2 ops each)
 		// so the counter ends where the full interpreted loop would have left it. Only for an
 		// unconditional branch (BEQ r,r): in a conditional one the register may end the loop.
-		else if ( ( *(u32 *)gLastAddress >> 26 ) == 0x04 &&
-				  ( ( *(u32 *)gLastAddress >> 21 ) & 0x1f ) == ( ( *(u32 *)gLastAddress >> 16 ) & 0x1f ) &&
-				  ( ( next_op >> 26 ) == 0x19 || ( next_op >> 26 ) == 0x09 ) &&
-				  ( ( next_op >> 21 ) & 0x1f ) == ( ( next_op >> 16 ) & 0x1f ) && ( ( next_op >> 16 ) & 0x1f ) != 0 &&
-				  gCPUState.NumEvents > 0 && gCPUState.Events[ 0 ].mCount > 1 )
+		else if ( CPU_IsCountingIdleLoop( *(u32 *)gLastAddress, next_op ) )
 		{
-			const u32 reg = ( next_op >> 16 ) & 0x1f;
-			const s64 imm = (s16)( next_op & 0xffff );
-			const s64 iters = (s64)( ( gCPUState.Events[ 0 ].mCount - 1 ) / ( 2 * COUNTER_INCREMENT_PER_OP ) );
-			if ( ( next_op >> 26 ) == 0x19 )
-				gGPR[ reg ]._s64 += imm * iters;									// DADDIU
-			else
-				gGPR[ reg ]._s64 = (s64)(s32)( gGPR[ reg ]._s32_0 + (s32)( imm * iters ) );	// ADDIU
-			CPU_SkipToNextEvent();
+			CPU_SkipCountingIdleLoop( next_op );
 		}
 		// XXXX check this....need to update count....
 		// This is:

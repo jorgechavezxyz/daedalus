@@ -186,6 +186,8 @@ void	CPU_AddEvent( s32 count, ECPUEventType event_type );
 u32		CPU_GetVIInterruptCycles();
 u32		CPU_GetVICurrentLine();
 void	CPU_SkipToNextEvent();
+bool	CPU_IsCountingIdleLoop( u32 branch_op, u32 delay_op );
+void	CPU_SkipCountingIdleLoop( u32 delay_op );
 bool	CPU_CheckStuffToDo();
 using VblCallbackFn = void(*) (void * arg);
 
