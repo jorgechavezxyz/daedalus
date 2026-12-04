@@ -30,6 +30,7 @@ rm -rf "$D"/SaveGames/Cache
 MODE=interp; [ -n "${DYNAREC:-}" ] && MODE=dynarec	# DYNAREC=1: run with the dynarec
 printf "Roms/%s\n%s\naudio\n%s\n%s\n%s\n" "$(basename "$ROM")" "$MODE" "${RSPLOG:+rsplog}" "${RAMDUMP:+ramdump}" "${WATCH:+watch $WATCH}" > "$D"/autoload.txt
 [ -n "${INPUT:-}" ] && cp "$INPUT" "$D"/autoload_input.txt
+[ -n "${DYNMASK:-}" ] && echo "$DYNMASK" > "$D"/dynmask.txt	# test builds: hex mask of dynarec op groups to interpret
 : > "$D"/ui_script.txt
 for s in "$@"; do echo "$(( s * 60 )) SHOT s$s" >> "$D"/ui_script.txt; done
 H=$OUT/home/.config/ppsspp/PSP/SYSTEM; mkdir -p "$H"

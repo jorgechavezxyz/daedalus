@@ -16,9 +16,9 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   and corrupted. The code is now cache-invalidated before it is read, and the stuff-to-do stub tests the flag
   instead of being patched in place. SM64 now runs with the dynarec in PPSSPP (VI 2048 in 38 s, title screen;
   frames identical to PPSSPP's interpreter core). capture.sh: DYNAREC=1, PPSSPP_CPUCORE=0|1|2.
-- With the dynarec, SM64's title-screen Mario head is a corrupt spiky mesh (the interpreter draws it
-  correctly). Same frame on PPSSPP's interpreter and JIT cores, so it is a Daedalus dynarec bug, not the
-  emulator; not yet investigated (the low-word compare issue above is one candidate).
+- A "corrupt spiky Mario head" seen once with the dynarec turned out to be SM64's own idle face animation
+  (head turned, nose/cap stretched, sparkle stars): the interpreter shows the same poses over a longer run.
+  Dynarec and interpreter reach a given animation frame at different VIs, so compare series, not one shot.
 - Factor 5 graphics (Indiana Jones, Battle for Naboo): branch f5-ucode, uncommitted. Intros draw in PPSSPP; some
   frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
 - Resident Evil 2 (2026-12-03, 3b9be6e5 + f995f13f): video ucodes are ported and routed by ucode checksum; the resize

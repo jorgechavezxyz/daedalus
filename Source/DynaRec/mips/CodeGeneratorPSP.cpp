@@ -1386,6 +1386,66 @@ static bool NativeFPRPairs()
 
 //
 
+#ifdef DAEDALUS_UI_SCRIPT
+// Test builds: dynmask.txt (hex) sends opcode groups to the interpreter fallback, to bisect
+// miscompiled ops. Bits: 0 shifts, 1 mult/div/hi/lo, 2 add/sub/logic (reg), 3 slt family,
+// 4 64-bit integer (dadd/dshift/daddi/ld/sd), 5 immediate ALU, 6 loads, 7 stores, 8 cop1 single,
+// 9 cop1 double, 10 cop1 moves/word conversions, 11 branches, 12 cop0/cache, 13 ldc1/sdc1.
+// Groups 0-6 work as a mask; a mask with all of 7-13 stops SM64 booting (not narrowed down yet).
+static int	DynarecOpGroup( OpCode op )
+{
+	switch( op.op )
+	{
+	case OP_SPECOP:
+		switch( op.spec_op )
+		{
+		case SpecOp_SLL: case SpecOp_SRA: case SpecOp_SRL: case SpecOp_SLLV: case SpecOp_SRAV: case SpecOp_SRLV: return 0;
+		case SpecOp_MFLO: case SpecOp_MFHI: case SpecOp_MTLO: case SpecOp_MTHI: case SpecOp_MULT: case SpecOp_MULTU:
+		case SpecOp_DIV: case SpecOp_DIVU: case SpecOp_DMULT: case SpecOp_DMULTU: case SpecOp_DDIV: case SpecOp_DDIVU: return 1;
+		case SpecOp_ADD: case SpecOp_ADDU: case SpecOp_SUB: case SpecOp_SUBU: case SpecOp_AND: case SpecOp_OR:
+		case SpecOp_XOR: case SpecOp_NOR: return 2;
+		case SpecOp_SLT: case SpecOp_SLTU: return 3;
+		case SpecOp_DADD: case SpecOp_DADDU: case SpecOp_DSRA32: case SpecOp_DSRA: case SpecOp_DSLL32: case SpecOp_DSLL: return 4;
+		default: return -1;	// JR/JALR stay native
+		}
+	case OP_SLTI: case OP_SLTIU: return 3;
+	case OP_DADDI: case OP_DADDIU: case OP_LD: case OP_SD: return 4;
+	case OP_ADDI: case OP_ADDIU: case OP_ANDI: case OP_ORI: case OP_XORI: case OP_LUI: return 5;
+	case OP_LB: case OP_LBU: case OP_LH: case OP_LHU: case OP_LW: case OP_LWL: case OP_LWR: case OP_LWC1: return 6;
+	case OP_SB: case OP_SH: case OP_SW: case OP_SWL: case OP_SWR: case OP_SWC1: return 7;
+	case OP_LDC1: case OP_SDC1: return 13;
+	case OP_BEQ: case OP_BEQL: case OP_BNE: case OP_BNEL: case OP_BLEZ: case OP_BLEZL: case OP_BGTZ: case OP_BGTZL:
+	case OP_REGIMM: return 11;
+	case OP_CACHE: case OP_COPRO0: return 12;
+	case OP_COPRO1:
+		switch( op.cop1_op )
+		{
+		case Cop1Op_SInstr: return 8;
+		case Cop1Op_DInstr: return 9;
+		case Cop1Op_BCInstr: return 11;
+		default: return 10;
+		}
+	default: return -1;
+	}
+}
+
+static u32	DynarecGenericMask()
+{
+	static s32 mask = -1;
+	if( mask < 0 )
+	{
+		mask = 0;
+		if( FILE * f = fopen( "dynmask.txt", "r" ) )
+		{
+			unsigned v = 0;
+			if( fscanf( f, "%x", &v ) == 1 ) mask = s32( v & 0x7fffffff );
+			fclose( f );
+		}
+	}
+	return u32( mask );
+}
+#endif
+
 CJumpLocation	CCodeGeneratorPSP::GenerateOpCode( const STraceEntry& ti, bool branch_delay_slot, const SBranchDetails * p_branch, CJumpLocation * p_branch_jump )
 {
 	#ifdef DAEDALUS_PROFILE
@@ -1418,9 +1478,19 @@ CJumpLocation	CCodeGeneratorPSP::GenerateOpCode( const STraceEntry& ti, bool bra
 	//const u32		jump_target( (address&0xF0000000) | (op_code.target<<2) );
 	//const u32		branch_target( address + ( ((s32)(s16)op_code.immediate)<<2 ) + 4);
 
+	bool	force_generic( false );
+#ifdef DAEDALUS_UI_SCRIPT
+	if( const u32 mask = DynarecGenericMask() )
+	{
+		const int group( DynarecOpGroup( op_code ) );
+		force_generic = group >= 0 && ( ( mask >> group ) & 1 ) != 0;
+	}
+#endif
+
 	//
 	//	Look for opcodes we can handle manually
 	//
+	if( !force_generic )
 	switch( op_code.op )
 	{
 	case OP_SPECOP:
