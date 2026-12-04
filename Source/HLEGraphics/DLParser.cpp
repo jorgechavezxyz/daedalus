@@ -576,8 +576,24 @@ u32 DLParser_Process(u32 instruction_limit, DLDebugOutput * debug_output)
 		gRenderer->ResetMatrices(stack_size);
 		gRenderer->Reset();
 		gRenderer->BeginScene();
+#ifdef DAEDALUS_AUTOLOAD
+		extern u32 gAutoloadDPIntrs; const u32 dp_before = gAutoloadDPIntrs;
+#endif
 		count = DLParser_ProcessDList(instruction_limit);
 		gRenderer->EndScene();
+#ifdef DAEDALUS_AUTOLOAD
+		{	// a list that ends without FullSync raises no DP interrupt: note how it ended
+			static u32 logged = 0;
+			if( gAutoloadDPIntrs == dp_before && !gDLSuspended && logged < 200 )
+				if( FILE * f = fopen( "autoload.log", "a" ) )
+				{
+					++logged;
+					fprintf( f, "dl-nosync vi=%u data=%08x lastpc=%08x cmd=%08x%08x count=%u depth=%d sp=%d\n", CPU_GetVerticalInterruptCount(),
+						(u32)pTask->t.data_ptr, gAutoloadDLPC, gAutoloadDLCmd0, gAutoloadDLCmd1, gAutoloadDLCount, gAutoloadDLDepth, gDlistStackPointer );
+					fclose( f );
+				}
+		}
+#endif
 		if( gDLSuspended )
 			return count;	// task stays running until DLParser_ResumeIfReleased finishes it
 	}

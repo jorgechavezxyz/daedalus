@@ -962,6 +962,17 @@ static void  R4300_DBG_Bkpt( R4300_CALL_SIGNATURE )
 #endif
 }
 
+#ifdef DAEDALUS_AUTOLOAD
+// Test builds: log interpreter stores into the autoload.txt "watch <addr> <len>" range.
+extern u32 gAutoloadWatchLo, gAutoloadWatchHi;
+void AutoloadWatchStore( u32 address, u64 value, u32 size );
+#define R4300_WATCH_STORE( addr, value, size ) \
+	if( gAutoloadWatchHi != 0 && ( (addr) & 0x1fffffff ) < gAutoloadWatchHi && ( (addr) & 0x1fffffff ) + (size) > gAutoloadWatchLo ) \
+		AutoloadWatchStore( (addr), (value), (size) )
+#else
+#define R4300_WATCH_STORE( addr, value, size )
+#endif
+
 static void  R4300_J( R4300_CALL_SIGNATURE ) 				// Jump
 {
 	R4300_CALL_MAKE_OP( op_code );
@@ -1407,6 +1418,7 @@ static void  R4300_SW( R4300_CALL_SIGNATURE ) 			// Store Word
 
 	u32 address = (u32)( gGPR[op_code.base]._s32_0 + (s32)(s16)op_code.immediate );
 	R4300_CHECK_ALIGN( address, 3, true );
+	R4300_WATCH_STORE( address, gGPR[op_code.rt]._u32_0, 4 );
 	Write32Bits(address, gGPR[op_code.rt]._u32_0);
 }
 
@@ -1427,6 +1439,7 @@ static void  R4300_SH( R4300_CALL_SIGNATURE ) 			// Store Halfword
 		Write32Bits( address & ~3, gGPR[op_code.rt]._u32_0 << ((2 - (address & 2)) * 8) );
 		return;
 	}
+	R4300_WATCH_STORE( address, gGPR[op_code.rt]._u32_0 & 0xffff, 2 );
 	Write16Bits(address, (u16)(gGPR[op_code.rt]._u32_0 & 0xffff));
 }
 
@@ -1446,6 +1459,7 @@ static void  R4300_SB( R4300_CALL_SIGNATURE ) 			// Store Byte
 		Write32Bits( address & ~3, gGPR[op_code.rt]._u32_0 << ((3 - (address & 3)) * 8) );
 		return;
 	}
+	R4300_WATCH_STORE( address, gGPR[op_code.rt]._u32_0 & 0xff, 1 );
 	Write8Bits(address, (u8)(gGPR[op_code.rt]._u32_0 & 0xff));
 }
 
@@ -1626,6 +1640,7 @@ static void  R4300_SD( R4300_CALL_SIGNATURE )			// Store Doubleword
 		Write32Bits( address, gGPR[op_code.rt]._u32_1 );	// The RCP takes only the upper word (n64-systemtest spmem SD)
 		return;
 	}
+	R4300_WATCH_STORE( address, gGPR[op_code.rt]._u64, 8 );
 	Write64Bits(address, gGPR[op_code.rt]._u64);
 }
 

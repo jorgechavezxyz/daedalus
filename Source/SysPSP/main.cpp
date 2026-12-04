@@ -336,6 +336,19 @@ extern volatile s32 gAutoloadDLDepth;
 extern volatile u32 gAutoloadDLSelfBranchCount;
 extern volatile u32 gAutoloadDLSelfBranchAddr;
 bool gAutoloadForceInterpreter = false;
+u32 gAutoloadWatchLo = 0, gAutoloadWatchHi = 0;	// sixth autoload.txt line "watch <hex addr> <hex len>"
+void AutoloadWatchStore( u32 address, u64 value, u32 size )
+{
+	static u32 lines = 0;
+	if( lines >= 20000 ) return;
+	if( FILE * f = fopen( "autoload.log", "a" ) )
+	{
+		++lines;
+		fprintf( f, "watch vi=%u pc=%08x addr=%08x size=%u value=%08x%08x\n", CPU_GetVerticalInterruptCount(), gCPUState.CurrentPC,
+			address, size, (u32)( value >> 32 ), (u32)value );
+		fclose( f );
+	}
+}
 bool gAutoloadRamDump = false;	// fifth autoload.txt line "ramdump": write rdram_stall.bin (8MB) at a graphics stall
 bool gAutoloadRspLog = false;		// fourth autoload.txt line "rsplog": log every RSP task (slow)
 int gAutoloadAudioMode = -1;
@@ -448,7 +461,8 @@ u32 gAutoloadTasks[3] = {};	// RSP tasks started: gfx, audio, other
 u32 gAutoloadTaskRing[16][4] = {};	// last non-audio tasks: type, ucode, data_ptr, result
 u32 gAutoloadTaskRingPos = 0;
 u32 gAutoloadPI[4] = {};		// PI cart->RDRAM DMAs: count, bytes, last cart address, last RDRAM address
-u32 gAutoloadDPIntrs = 0;		// DP interrupts raised (FullSync / RDP job finished)
+u32 gAutoloadDPIntrs = 0;
+u32 gAutoloadVideo[3] = {};		// RE2 video ucodes run: resize, decode, fill		// DP interrupts raised (FullSync / RDP job finished)
 static void AutoloadVblCallback(void *)
 {
 	AutoloadDumpFramebuffer();
@@ -457,7 +471,7 @@ static void AutoloadVblCallback(void *)
 	u64 now; sceRtcGetCurrentTick( &now );
 	if( FILE * f = fopen( "autoload.log", "a" ) )
 	{
-		fprintf( f, "vi=%u heap_used=%uKB pc=%08x host_ms=%u vi_status=%08x origin=%08x width=%u flips=%u tasks=%u/%u/%u pi=%u/%u last=%08x->%08x\n", gAutoloadVbls, (u32)(mallinfo().uordblks / 1024), gCPUState.CurrentPC, (u32)((now - gAutoloadStartTick) / 1000), Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ), Memory_VI_GetRegister( VI_WIDTH_REG ), gAutoloadFlips, gAutoloadTasks[0], gAutoloadTasks[1], gAutoloadTasks[2], gAutoloadPI[0], gAutoloadPI[1], gAutoloadPI[2], gAutoloadPI[3] );
+		fprintf( f, "vi=%u heap_used=%uKB pc=%08x host_ms=%u vi_status=%08x origin=%08x width=%u flips=%u tasks=%u/%u/%u pi=%u/%u last=%08x->%08x video=%u/%u/%u\n", gAutoloadVbls, (u32)(mallinfo().uordblks / 1024), gCPUState.CurrentPC, (u32)((now - gAutoloadStartTick) / 1000), Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ), Memory_VI_GetRegister( VI_WIDTH_REG ), gAutoloadFlips, gAutoloadTasks[0], gAutoloadTasks[1], gAutoloadTasks[2], gAutoloadPI[0], gAutoloadPI[1], gAutoloadPI[2], gAutoloadPI[3], gAutoloadVideo[0], gAutoloadVideo[1], gAutoloadVideo[2] );
 		extern u32 gAutoloadAudioSig[3]; extern u32 gAutoloadAudioOps;
 		fprintf( f, "audio sig=%08x/%08x/%08x ops=%08x\n", gAutoloadAudioSig[0], gAutoloadAudioSig[1], gAutoloadAudioSig[2], gAutoloadAudioOps );
 		// Graphics tasks stopped while VIs continue: dump the recent tasks and the CPU/interface state once.
@@ -525,6 +539,11 @@ int main(int argc, char* argv[])
 				gAutoloadRspLog = true;
 			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "ramdump", 7 ) == 0 )
 				gAutoloadRamDump = true;
+			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "watch", 5 ) == 0 )
+			{
+				u32 lo = 0, len = 0;
+				if( sscanf( mode + 5, "%x %x", &lo, &len ) == 2 ) { gAutoloadWatchLo = lo & 0x1fffffff; gAutoloadWatchHi = gAutoloadWatchLo + len; }
+			}
 			fclose( af );
 		}
 #endif

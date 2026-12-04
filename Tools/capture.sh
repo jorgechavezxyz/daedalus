@@ -8,7 +8,8 @@
 # Shots are taken at the given seconds after the script loads (about 15 s after launch).
 # Writes <outdir>/shot_<s>.png, autoload.log and ui_script.log. Set INPUT=<file> to use
 # an autoload_input.txt (N64 pad script by VI), RSPLOG=1 to log every RSP task, RAMDUMP=1 to
-# write run/DaedalusX64/rdram_stall.bin (8MB, native-endian words) when graphics tasks stop.
+# write run/DaedalusX64/rdram_stall.bin (8MB, native-endian words) when graphics tasks stop,
+# WATCH="<hex addr> <hex len>" to log every interpreter store into that range (pc, value, VI).
 set -eu
 EB=$(cd "$1" && pwd); ROMPART=$2; SECS=$3; OUT=$4; shift 4
 ROOT=$HOME/Documents/daedalus-port
@@ -25,7 +26,7 @@ cp "$EB"/EBOOT.PBP "$D"/; cp "$EB"/*.prx "$D"/ 2>/dev/null || true
 cp "$FONTS"/ltn4.pgf "$FONTS"/ltn8.pgf "$D"/Resources/
 mkdir -p "$D"/Roms; cp -L "$ROM" "$D"/Roms/
 rm -rf "$D"/SaveGames/Cache
-printf "Roms/%s\ninterp\naudio\n%s\n%s\n" "$(basename "$ROM")" "${RSPLOG:+rsplog}" "${RAMDUMP:+ramdump}" > "$D"/autoload.txt
+printf "Roms/%s\ninterp\naudio\n%s\n%s\n%s\n" "$(basename "$ROM")" "${RSPLOG:+rsplog}" "${RAMDUMP:+ramdump}" "${WATCH:+watch $WATCH}" > "$D"/autoload.txt
 [ -n "${INPUT:-}" ] && cp "$INPUT" "$D"/autoload_input.txt
 : > "$D"/ui_script.txt
 for s in "$@"; do echo "$(( s * 60 )) SHOT s$s" >> "$D"/ui_script.txt; done
