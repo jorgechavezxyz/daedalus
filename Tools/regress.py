@@ -190,6 +190,7 @@ def run_case(eboot: Path, rom: Path, out: Path, seconds: int, shots_vi: tuple[in
             "watchdog_vi": watchdog[-1][1] if watchdog else None,
             "watchdog_samples": len(watchdog), "stalled": stalled,
             "audio_hash": hashlib.sha256("\n".join("/".join(row) for row in audio).encode()).hexdigest() if audio_seen else "unavailable",
+            "audio_rows": ["/".join(row) for row in audio] if audio_seen else [],
             "save_hashes": save_hashes, "autoload": autolog, "run_dir": run_dir}
 
 
@@ -299,8 +300,13 @@ def main() -> int:
         host_ratio = (host_b / host_a) if host_a and host_b else None
         host_ok = host_ratio is not None and host_ratio <= 1.02
         # No audio task in the window on either side is "n/a", not a difference.
+        # Compare only the samples both runs reached: a run that logs one more 64-VI sample is not
+        # an audio difference.
+        n_audio = min(len(ares["audio_rows"]), len(bres["audio_rows"]))
         audio_state = ("n/a (no audio on either side)" if ares["audio_hash"] == bres["audio_hash"] == "unavailable" else
-                       "same" if ares["audio_hash"] == bres["audio_hash"] else "diff")
+                       "same" if ares["audio_hash"] == bres["audio_hash"] else
+                       f"same over the {n_audio} common samples" if n_audio > 0 and ares["audio_rows"][:n_audio] == bres["audio_rows"][:n_audio] else
+                       "diff")
         audio_ok = audio_state != "diff"
         saves_ok = ares["save_hashes"] == bres["save_hashes"]
         status = "PASS" if (ares["status"] == bres["status"] == "duration-complete" and
