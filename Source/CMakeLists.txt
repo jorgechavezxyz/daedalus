@@ -319,12 +319,13 @@ add_definitions(-D_USE_MATH_DEFINES)
 	# --- Post Build ---
 	## PRX Builds add about 600kb to the binary as they're not stripped at this point. Maybe we 
 	if(PSP)
+		set(PSP64_TITLE "PSP64 ${PROJECT_VERSION}" CACHE STRING "XMB title of the EBOOT")
 		create_pbp_file(
 			TARGET psp64
 			PREVIEW_PATH NULL
 			ICON_PATH ${PROJECT_SOURCE_DIR}/Source/SysPSP/Resources/eboot_icons/icon0.png
 			BACKGROUND_PATH ${PROJECT_SOURCE_DIR}/Source/SysPSP/Resources/eboot_icons/pic1.png
-			TITLE "PSP64 ${PROJECT_VERSION}"
+			TITLE "${PSP64_TITLE}"
 			VERSION 1.00
 			MEMSIZE 1
 			BUILD_PRX

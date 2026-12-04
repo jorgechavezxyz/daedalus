@@ -3,6 +3,14 @@
 All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing since 2026-11-21 has run on a real PSP.
 
 ## Open bugs
+- **Real PSP crash (2026-12-03, PSP-3000, ARK 5, extra RAM on): Super Mario 64 and Mario Kart 64 boot briefly, then
+  the PSP powers off.** With the dynarec disabled it crashes immediately on launch. The release build from before
+  2026-12-03 (df7332e8) crashes the same way, so the cause is older than this week's changes; last known hardware
+  test was 2026-11-21. Never reproduced in PPSSPP (also not with IgnoreBadMemAccess off: capture.sh PPSSPP_STRICT=1).
+  Release builds now install the crash screen and write exception.txt automatically; the first report was lost
+  because the dump itself faulted (kuKernelGetModel returned a model past the table), fixed. Next: run SM64 in the
+  "PSP64 diag" app on the card (b/w crash photo + exception.txt). Suspects: Media Engine code (not emulated by
+  PPSSPP), the ROM-browser launch path of release builds (tests use autoload), cache coherency.
 - n64-systemtest aborts with an exception storm after "64 bit with odd indices conversions (half mode)" (interpreter).
   Regression since v10 (8f09172e, Status.FR=1); v9 finishes. Trace: with FR=1 still set, execution reaches an unrelated
   test routine that faults on purpose. Source of the corrupted state not found.

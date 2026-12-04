@@ -53,6 +53,7 @@ static void DumpInformation(PspDebugRegBlock * regs)
 	FILE *fp = fopen("exception.txt", "wt");
 	if (fp == nullptr)
 		return;
+	setvbuf(fp, nullptr, _IONBF, 0);	// unbuffered: keep every line even if a later one faults
 
 	const u32 RDRAM_base {(u32)g_pu8RamBase};
 	const u32 RDRAM_end {(u32)g_pu8RamBase + 8 * 1024 * 1024 - 1};
@@ -119,7 +120,8 @@ static void DumpInformation(PspDebugRegBlock * regs)
 	fprintf(fp, "\nPSP Infomation:\n");
 	{
 		fprintf(fp, "\tFirmware:         0x%08x\n", sceKernelDevkitVersion());
-		fprintf(fp, "\tModel:            %s\n", pspModel[ kuKernelGetModel() ]);
+		const int model = kuKernelGetModel();	// newer models (e.g. PSP-E1000 = 10) are past the table
+		fprintf(fp, "\tModel:            %d (%s)\n", model, ( model >= 0 && model < 5 ) ? pspModel[ model ] : pspModel[ 5 ]);
 		fprintf(fp, "\t64MB Available:   %s\n", PSP_IS_SLIM ? "Yes" : "No");
 	}
 
@@ -179,12 +181,21 @@ void ExceptionHandler(PspDebugRegBlock * regs)
     SceCtrlData pad;
 	bool mustExit {false};
 
+	// Save the report straight away (the user may not get to press X). If saving it faults,
+	// this handler runs again: show that second exception but keep the first report.
+	static bool s_in_handler = false;
+	const bool first_exception = !s_in_handler;
+	s_in_handler = true;
+	if( first_exception )
+		DumpInformation(regs);
+
 	pspDebugScreenInit();
     pspDebugScreenSetBackColor(0x00FF0000);
     pspDebugScreenSetTextColor(0xFFFFFFFF);
 
 	pspDebugScreenClear();
-	pspDebugScreenPrintf("\n\n\nGuru meditation!\n\n");
+	pspDebugScreenPrintf( first_exception ? "\n\n\nGuru meditation! (saved exception.txt)\n\n"
+										  : "\n\n\nGuru meditation while saving exception.txt\n\n" );
 	sceKernelDelayThread(1000000);	//Delay to avoid accidental button pressing
 
 #ifndef DAEDALUS_SILENT
@@ -244,7 +255,7 @@ void ExceptionHandler(PspDebugRegBlock * regs)
 			sceCtrlReadBufferPositive(&pad, 1);
 			if (pad.Buttons & PSP_CTRL_CROSS)
 			{
-				DumpInformation(regs);
+				if( first_exception ) DumpInformation(regs);	// a second exception keeps the first report
 				mustExit = true;
 				update = true;
 			}
@@ -274,7 +285,7 @@ void ExceptionHandler(PspDebugRegBlock * regs)
 			sceCtrlReadBufferPositive(&pad, 1);
 			if (pad.Buttons & PSP_CTRL_CROSS)
 			{
-				DumpInformation(regs);
+				if( first_exception ) DumpInformation(regs);	// a second exception keeps the first report
 				mustExit = true;
 				update = true;
 			}
@@ -303,7 +314,10 @@ void initExceptionHandler()
    option.position = 0;
    option.access = 1;
 
-   if((modid = sceKernelLoadModule("exception.prx", 0, &option)) >= 0)
+   // The package installs it in Plugins/; older layouts had it next to the EBOOT.
+   modid = sceKernelLoadModule("Plugins/exception.prx", 0, &option);
+   if( modid < 0 ) modid = sceKernelLoadModule("exception.prx", 0, &option);
+   if( modid >= 0 )
    {
       args[0] = (int)ExceptionHandler;
       args[1] = (int)&exception_regs;

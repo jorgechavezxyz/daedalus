@@ -37,6 +37,8 @@ H=$OUT/home/.config/ppsspp/PSP/SYSTEM; mkdir -p "$H"
 cp "$HOME"/.config/ppsspp/PSP/SYSTEM/ppsspp.ini "$HOME"/.config/ppsspp/PSP/SYSTEM/controls.ini "$H"/
 # PPSSPP_CPUCORE=0|1|2 sets PPSSPP's own PSP CPU core (interpreter, JIT, IR) for this run only.
 [ -n "${PPSSPP_CPUCORE:-}" ] && sed -i '' "s/^CPUCore = .*/CPUCore = $PPSSPP_CPUCORE/" "$H"/ppsspp.ini
+# PPSSPP_STRICT=1: stop on invalid memory accesses like a real PSP (the default config ignores them).
+[ -n "${PPSSPP_STRICT:-}" ] && sed -i '' "s/^IgnoreBadMemAccess = .*/IgnoreBadMemAccess = False/" "$H"/ppsspp.ini
 # Only this tool's own emulator may run: refuse if any other is active.
 if pgrep -f "[P]PSSPPSDL" >/dev/null || pgrep -f "[r]un-jpcsp" >/dev/null; then echo "another emulator is running" >&2; exit 3; fi
 (cd "$D" && HOME=$OUT/home exec /Applications/PPSSPPSDL.app/Contents/MacOS/PPSSPPSDL "$D"/EBOOT.PBP > "$OUT"/ppsspp.log 2>&1) &

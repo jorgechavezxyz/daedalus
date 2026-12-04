@@ -244,11 +244,11 @@ static bool	Initialize()
 			CModule::Unload( HAVE_DVE );	// Stop and unload dvemgr.prx since if no video cable is connected
 	}
 
-// This Breaks gdb, better disable it in debug build
-#ifdef DAEDALUS_DEBUG_CONSOLE
+// Crash screen: show the exception (EPC, registers) and offer to save exception.txt instead of
+// the PSP hanging or powering off with no trace. Installed in every build (it breaks gdb, so
+// leave it out when debugging with gdb).
 extern void initExceptionHandler();
 	initExceptionHandler();
-#endif
 
 	HAVE_DVE = (HAVE_DVE < 0) ? 0 : 1; // 0 == no dvemgr, 1 == dvemgr
 
