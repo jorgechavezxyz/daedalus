@@ -39,6 +39,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Interface/ConfigOptions.h"
 #include "Interface/Cheats.h"
 #include "Core/CPU.h"
+#include "Core/TLB.h"
 #include "Core/CPU.h"
 #include "Core/Memory.h"
 #include "Ultra/ultra_rcp.h"
@@ -372,7 +373,17 @@ static int AutoloadWatchdog(SceSize, void *)
 		else { last_vi = vi; stalled_vi_samples = 0; }
 		if( FILE * f = fopen( "autoload.log", "a" ) )
 		{
-			fprintf( f, "wd pc=%08x count=%08x vis=%u\n", pc, gCPUState.CPUControl[C0_COUNT]._u32, vi );
+			fprintf( f, "wd pc=%08x count=%08x vis=%u", pc, gCPUState.CPUControl[C0_COUNT]._u32, vi );
+			// Instructions around the sampled PC (no side effects: unmapped addresses print as ?)
+			for( s32 o = -8; o <= 8; o += 4 )
+			{
+				const u32 va = pc + o;
+				bool missing = false;
+				const u32 pa = ( va >= 0x80000000 && va < 0xC0000000 ) ? ( va & 0x1FFFFFFF ) : TLBEntry::Translate( va, missing );
+				if( !missing && pa != 0 && pa < 0x800000 ) fprintf( f, " %08x", *(const u32 *)( g_pu8RamBase + ( pa & ~3u ) ) );
+				else fprintf( f, " ?" );
+			}
+			fprintf( f, "\n" );
 			if( gAutoloadDLSelfBranchAddr != 0 )
 			{
 				const u32 * dl = reinterpret_cast<const u32 *>( g_pu8RamBase + ( gAutoloadDLSelfBranchAddr & 0x007FFFF8 ) );

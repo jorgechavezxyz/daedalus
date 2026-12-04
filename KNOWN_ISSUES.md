@@ -28,7 +28,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   decoded (0x3b44/0x3d84 run ~260 frames) but never shown, since the frames go straight to RDRAM; during a room
   change a few tiles can show undecoded data for a frame; gameplay with input and audio (MusyX) untested; the
   reconversion costs ~2% in the interpreter; the dynarec still lacks the counting idle-loop skip (SHACK_COPYREG).
-- Gauntlet Legends streams its display list: a no-push `G_DL` to itself (`DE010000` at `0x00211B58`) parks the RSP until the CPU rewrites that command with a no-op. Fixed 2026-12-03 (6c8737ee): the list is suspended there and resumed on a later VI once the command changes. PPSSPP interpreter now shows the title/licence screen with the 3D cube at ~65 s (was black; v12 hung at VI 448). Still slow in the interpreter (~3 VI/s after VI 448), gameplay and audio (MusyX) untested, and no JPCSP or PSP run yet.
+- Gauntlet Legends streams its display list: a no-push `G_DL` to itself (`DE010000` at `0x00211B58`) parks the RSP until the CPU rewrites that command with a no-op. Fixed 2026-12-03 (6c8737ee): the list is suspended there and resumed on a later VI once the command changes. PPSSPP interpreter now shows the title/licence screen with the 3D cube at ~65 s (was black; v12 hung at VI 448). The interpreter slowness after VI 448 was an unskipped `j self; nop` idle loop (the interpreter's J speedhack was commented out); enabled 2026-12-03, now ~21 VI/s there (VI 1024 at 63 s, was VI 512 at 50 s). Still gameplay and audio (MusyX) untested, and no JPCSP or PSP run yet.
 - A fresh PPSSPP interpreter run of the rebuilt v12 test control (with capture logging) reproduced the VI 448 stall at PC `0xE009F64C`; it captured one screenshot request at VI 300, triggered at VI 450, and did not advance afterward. The existing PSP64 test build previously reached VI 576 with the GBI1 guard but still rendered a black framebuffer. There is no passing visual result yet.
 - The automated `Tools/regress.py` launch path is not usable in this Codex sandbox: direct `Popen` exits in about 0.4 seconds after PPSSPP's Vulkan probe and never writes `autoload.log`. Opening the same staged EBOOT through PPSSPP's UI starts it correctly. The sandbox also blocks `pgrep`/`ps` process inspection; Activity Monitor was used to verify idle state. No paired automated A/B result has been collected here.
 - Ocarina of Time hung under the overnight test script, with and without the fixes; likely a shared save file in the
@@ -36,7 +36,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 
 - First start without a `Roms` or `SaveStates` folder ended the program ~2 s after boot. Fixed 2026-12-03 (a9c29991).
 - Savestate load list showed "Empty slot" / wrong previews and Triangle-delete did nothing. Fixed 2026-12-03 (a2c0d456), checked in PPSSPP with fixture slots.
-- Paper Mario is not hung in the PPSSPP interpreter; it runs at ~6 VI/s there (fine on the JPCSP recompiler).
+- Paper Mario is not hung in the PPSSPP interpreter. With the J idle-loop skip (2026-12-03) it reaches VI 1152 in 45 s there (was 256, ~6 VI/s), but the suite screenshots up to VI 562 are still black although it flips ~500 frames; not yet investigated.
 
 ## Not verified
 - Savestate save/load with the FPR upper halves.

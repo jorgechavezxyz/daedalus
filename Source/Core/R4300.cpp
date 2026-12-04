@@ -980,7 +980,7 @@ static void  R4300_J( R4300_CALL_SIGNATURE ) 				// Jump
 	u32 pc = gCPUState.CurrentPC;
 	u32 new_pc = (pc & 0xF0000000) | (op_code.target<<2);
 
-	//SpeedHack(pc, new_pc);	// PMario and Tarzan use this, is it worth?
+	SpeedHack(pc, new_pc);	// 'j self; nop' idle loops: Gauntlet Legends, Paper Mario, Tarzan
 	CPU_TakeBranch( new_pc );
 }
 
