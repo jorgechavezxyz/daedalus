@@ -276,6 +276,9 @@ static bool RSP_HLE_VideoUcode(OSTask * task)
 		fclose( f );
 	}
 	#endif
+	#ifdef DAEDALUS_AUTOLOAD
+	{ extern u32 gAutoloadVideo[3]; if( sum == 0x450f ) gAutoloadVideo[0]++; else if( sum == 0x3b44 ) gAutoloadVideo[1]++; else if( sum == 0x3d84 ) gAutoloadVideo[2]++; }
+	#endif
 	switch (sum)
 	{
 	case 0x450f: re2_resize_bilinear_task(task); return true;
@@ -337,9 +340,31 @@ void RSP_HLE_ProcessTask()
 				result = PR_COMPLETED;
 				break;
 			}
-			{ BENCH_SCOPE( BENCH_GFX ); result = RSP_HLE_Graphics(); }
-			if( DLParser_IsSuspended() )
-				result = PR_STARTED;	// RSP stays busy until the list is released (see RSP_HLE_PollSuspended)
+			{
+				const bool dp_was_pending = ( Memory_MI_GetRegister( MI_INTR_REG ) & MI_INTR_DP ) != 0;
+				{ BENCH_SCOPE( BENCH_GFX ); result = RSP_HLE_Graphics(); }
+				if( DLParser_IsSuspended() )
+				{
+					result = PR_STARTED;	// RSP stays busy until the list is released (see RSP_HLE_PollSuspended)
+					break;
+				}
+				// HLE runs the whole list at once, so its FullSync raised DP before the task's SP interrupt
+				// (1000 cycles out). On hardware the RDP finishes after the RSP, and schedulers such as
+				// Resident Evil 2's wait forever if DP arrives first. Like mupen64plus do_sp_task, move
+				// the DP interrupt to 4000 cycles from now.
+				if( !dp_was_pending && ( Memory_MI_GetRegister( MI_INTR_REG ) & MI_INTR_DP ) )
+				{
+					bool pending = false;
+					for (u32 i = 0; i < gCPUState.NumEvents; ++i)
+						pending |= gCPUState.Events[i].mEventType == CPU_EVENT_DP;
+					if( !pending && gCPUState.NumEvents < MAX_CPU_EVENTS )
+					{
+						Memory_MI_ClrRegisterBits( MI_INTR_REG, MI_INTR_DP );
+						R4300_Interrupt_UpdateCause3();
+						CPU_AddEvent( 4000, CPU_EVENT_DP );
+					}
+				}
+			}
 			break;
 
 		case M_AUDTASK:

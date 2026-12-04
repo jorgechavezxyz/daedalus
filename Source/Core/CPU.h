@@ -77,10 +77,11 @@ enum	ECPUEventType
 	CPU_EVENT_PI,		// PI DMA finished: raise the PI interrupt (mupen64plus pi_end_of_dma_event)
 	CPU_EVENT_AI,		// AI DMA finished: start the queued one, raise the AI interrupt (mupen64plus ai_end_of_dma_event)
 	CPU_EVENT_SP,		// HLE RSP task finished: set HALT/BROKE/TASKDONE, raise the SP interrupt (mupen64plus rsp_interrupt_event)
+	CPU_EVENT_DP,		// RDP finished a graphics task's list: raise the DP interrupt after the SP one (mupen64plus DP_INT)
 };
 
-// VBL, COMPARE, SI, PI, AI, SP (only Events[0] is used by DynaRecStubs.S, so the table can grow)
-#define MAX_CPU_EVENTS 7
+// VBL, COMPARE, SI, PI, AI, SP, DP (only Events[0] is used by DynaRecStubs.S, so the table can grow)
+#define MAX_CPU_EVENTS 8
 
 struct CPUEvent
 {

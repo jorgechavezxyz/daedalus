@@ -770,6 +770,10 @@ void CPU_HANDLE_COUNT_INTERRUPT()
 	case CPU_EVENT_SP:
 		RSP_HLE_Finished(SP_STATUS_TASKDONE|SP_STATUS_BROKE|SP_STATUS_HALT);
 		break;
+	case CPU_EVENT_DP:
+		Memory_MI_SetRegisterBits(MI_INTR_REG, MI_INTR_DP);
+		R4300_Interrupt_UpdateCause3();
+		break;
 	case CPU_EVENT_PI:
 		DMA_PI_OnEvent();
 		break;
