@@ -37,7 +37,7 @@ public:
 	CTextureCache();
 	virtual ~CTextureCache();
 
-	std::shared_ptr<CNativeTexture>	GetOrCreateTexture(const TextureInfo & ti);
+	std::shared_ptr<CNativeTexture>	GetOrCreateTexture(const TextureInfo & ti, bool reload = false);
 
 	void		PurgeOldTextures();
 	void		DropTextures();

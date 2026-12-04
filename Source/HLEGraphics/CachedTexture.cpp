@@ -289,6 +289,17 @@ bool CachedTexture::IsZeldaTextTexture() const
 	return g_ROM.ZELDA_HACK && mTextureInfo.GetSize() == G_IM_SIZ_4b;
 }
 
+// The contents are a framebuffer the game rewrites without changing address or size
+// (Resident Evil 2's BgCopy screen copies): with texture checks off (the PSP default) the
+// cached copy would keep whatever the buffer held when it was first used.
+void CachedTexture::Reload()
+{
+	if( mpTexture != nullptr )
+		UpdateTexture( mTextureInfo, mpTexture );
+	mFrameLastUpToDate = gRDPFrame;
+	mFrameLastUsed = gRDPFrame;
+}
+
 void CachedTexture::UpdateIfNecessary()
 {
 	if( IsZeldaTextTexture() )

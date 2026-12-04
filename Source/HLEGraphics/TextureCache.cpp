@@ -234,11 +234,13 @@ CachedTexture * CTextureCache::GetOrCreateCachedTexture(const TextureInfo & ti)
 	return texture;
 }
 
-std::shared_ptr<CNativeTexture> CTextureCache::GetOrCreateTexture(const TextureInfo & ti)
+std::shared_ptr<CNativeTexture> CTextureCache::GetOrCreateTexture(const TextureInfo & ti, bool reload)
 {
 	CachedTexture * base_texture = GetOrCreateCachedTexture(ti);
 	if (!base_texture)
 		return nullptr;
+	if (reload)
+		base_texture->Reload();
 
 	return base_texture->GetTexture();
 }

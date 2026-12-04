@@ -47,6 +47,7 @@ class CachedTexture
 	private:
 		friend class CTextureCache;
 		void							UpdateIfNecessary();
+		void							Reload();				// convert the RDRAM contents again now
 		bool				IsZeldaTextTexture() const;
 
 		bool							Initialise();

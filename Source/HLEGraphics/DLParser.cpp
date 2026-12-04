@@ -157,6 +157,18 @@ void RDP_MoveMemLight(u32 address, u32 light_idx);
 
 // Used to keep track of when we're processing the first display list
 static bool gFirstCall = true;
+#ifdef DAEDALUS_AUTOLOAD
+// Test builds: true the first time a (kind, a, b, c) shape is seen, so the BgCopy/Bg1cyc/SetCImg
+// logs show every distinct shape without rsplog's per-task cost.
+bool AutoloadNewShape( u32 kind, u32 a, u32 b, u32 c )
+{
+	static u32 seen[512][4]; static u32 count = 0;
+	for( u32 i = 0; i < count; ++i )
+		if( seen[i][0] == kind && seen[i][1] == a && seen[i][2] == b && seen[i][3] == c ) return false;
+	if( count < 512 ) { seen[count][0] = kind; seen[count][1] = a; seen[count][2] = b; seen[count][3] = c; ++count; return true; }
+	return false;
+}
+#endif
 
 static u32				gSegments[16];
 static RDP_Scissor		scissors;
@@ -1247,9 +1259,10 @@ void DLParser_SetCImg( MicroCodeCommand command )
 	DL_PF("    CImg Adr[0x%08x] Format[%s] Size[%s] Width[%d]", g_CI.Address, gFormatNames[ g_CI.Format ], gSizeNames[ g_CI.Size ], g_CI.Width);
 #ifdef DAEDALUS_AUTOLOAD
 	extern bool gAutoloadRspLog;
-	if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+	const u32 vi_w = Memory_VI_GetRegister( VI_WIDTH_REG );
+	if( FILE * f = ( gAutoloadRspLog || AutoloadNewShape( 0, g_CI.Width | ( g_CI.Format << 16 ) | ( g_CI.Size << 24 ), vi_w, 0 ) ) ? fopen( "autoload.log", "a" ) : nullptr )
 	{
-		fprintf( f, "cimg addr=%08x fmt=%u siz=%u w=%u vi_origin=%08x\n", g_CI.Address, g_CI.Format, g_CI.Size, g_CI.Width, Memory_VI_GetRegister( VI_ORIGIN_REG ) );
+		fprintf( f, "cimg vi=%u addr=%08x fmt=%u siz=%u w=%u vi_origin=%08x vi_width=%u\n", CPU_GetVerticalInterruptCount(), g_CI.Address, g_CI.Format, g_CI.Size, g_CI.Width, Memory_VI_GetRegister( VI_ORIGIN_REG ), vi_w );
 		fclose( f );
 	}
 #endif

@@ -374,7 +374,8 @@ public:
 	inline float		N64ToScreenY(float y) const				{ return y * mN64ToScreenScale.y + mN64ToScreenTranslate.y; }
 #endif
 
-	std::shared_ptr<CNativeTexture> LoadTextureDirectly( const TextureInfo & ti );
+	// reload: convert the RDRAM contents again even if a cached copy exists (framebuffer copies)
+	std::shared_ptr<CNativeTexture> LoadTextureDirectly( const TextureInfo & ti, bool reload = false );
 
 protected:
 #ifdef DAEDALUS_PSP

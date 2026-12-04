@@ -672,9 +672,13 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 	{
 		extern bool gAutoloadRspLog;
 		const uObjScaleBg *b = (const uObjScaleBg*)(g_pu8RamBase + RDPSegAddr(command.inst.cmd1));
-		if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+		extern bool AutoloadNewShape( u32 kind, u32 a, u32 b, u32 c );
+		const u32 vi_w = Memory_VI_GetRegister( VI_WIDTH_REG );
+		if( FILE * f = ( gAutoloadRspLog || AutoloadNewShape( 1, b->imageW | ( b->imageH << 16 ), b->frameW | ( b->frameH << 16 ),
+				b->imageFmt | ( b->imageSiz << 8 ) | ( g_CI.Width << 16 ) ^ ( vi_w << 4 ) ) ) ? fopen( "autoload.log", "a" ) : nullptr )
 		{
-			fprintf( f, "BgCopy img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
+			fprintf( f, "BgCopy vi=%u vi_width=%u ciW=%u ", CPU_GetVerticalInterruptCount(), vi_w, g_CI.Width );
+			fprintf( f, "img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
 			fclose( f );
 		}
 	}
@@ -710,13 +714,13 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 	ti.SetTLutFormat(kTT_RGBA16);
 
 
-	// A full-width BgCopy into a colour image wider than the VI shows is a linear memory
-	// copy: the source rows really have the VI width (Resident Evil 2 copies its decoded
-	// 436-wide screens this way with a fake 512-wide "image"). Draw it at the VI width.
+	// A full-width BgCopy into a colour image whose width differs from the VI's is a linear
+	// memory copy: the source rows really have the VI width (Resident Evil 2 copies its decoded
+	// 436-, 320- and 596-wide screens this way with a fake 512-wide "image"). Draw it at the VI width.
 	// Copyright (C) 2026 jorgechavezxyz (PSP64)
 	const u32 vi_width = Memory_VI_GetRegister( VI_WIDTH_REG ) & 0xFFF;
 	if( imageX == 0 && imageY == 0 && frameX == 0 && frameY == 0 && frameW == imageW &&
-		g_CI.Width == imageW && vi_width > 0 && vi_width < imageW && objBg->imageSiz == G_IM_SIZ_16b )
+		g_CI.Width == imageW && vi_width > 0 && vi_width != imageW && objBg->imageSiz == G_IM_SIZ_16b )
 	{
 		// Only buffers the VI shows (double buffered: remember the last two origins);
 		// copies into off-screen work buffers must not reach the PSP screen.
@@ -739,13 +743,49 @@ void DLParser_S2DEX_BgCopy( MicroCodeCommand command )
 			}
 		}
 #endif
-		ti.SetWidth( vi_width );
-		ti.SetHeight( lines );
-		ti.SetPitch( vi_width * 2 );
-		std::shared_ptr<CNativeTexture> linear = gRenderer->LoadTextureDirectly( ti );
 		// A copy is plain memory traffic: the 436-wide scissor set for drawing must not crop it.
 		gRenderer->SetScissor( 0, 0, vi_width, lines );
-		gRenderer->Draw2DTexture( 0.0f, 0.0f, (f32)vi_width, (f32)lines, 0.0f, 0.0f, (f32)vi_width, (f32)lines, linear );
+		// PSP textures are at most 512x512, so draw wider or taller copies in tiles.
+		const u32 image_addr = RDPSegAddr( objBg->imagePtr );
+#ifdef DAEDALUS_AUTOLOAD
+		{	// ramdump runs: write the first source image of each VI width once (RGBA5551 -> PPM)
+			extern bool gAutoloadRamDump;
+			static u32 dumped_widths[8] = {}; static u32 n_dumped = 0;
+			bool seen = false;
+			for( u32 i = 0; i < n_dumped; ++i ) seen |= dumped_widths[i] == vi_width;
+			if( gAutoloadRamDump && !seen && n_dumped < 8 )
+			{
+				dumped_widths[n_dumped++] = vi_width;
+				char name[32]; snprintf( name, sizeof(name), "bglinear_%u.ppm", vi_width );
+				if( FILE * f = fopen( name, "wb" ) )
+				{
+					fprintf( f, "P6 %u %u 255\n", vi_width, lines );
+					for( u32 i = 0; i < vi_width * lines; ++i )
+					{
+						const u32 a = image_addr + i * 2;
+						const u16 c = (u16)( ( g_pu8RamBase[ ( a ^ U8_TWIDDLE ) & 0x7fffff ] << 8 ) | g_pu8RamBase[ ( ( a + 1 ) ^ U8_TWIDDLE ) & 0x7fffff ] );
+						const u8 rgb[3] = { (u8)( ( c >> 11 ) << 3 ), (u8)( ( ( c >> 6 ) & 31 ) << 3 ), (u8)( ( ( c >> 1 ) & 31 ) << 3 ) };
+						fwrite( rgb, 1, 3, f );
+					}
+					fclose( f );
+				}
+			}
+		}
+#endif
+		const u32 kTile = 256;
+		for( u32 y = 0; y < lines; y += kTile )
+		{
+			for( u32 x = 0; x < vi_width; x += kTile )
+			{
+				const u32 w = std::min< u32 >( kTile, vi_width - x ), h = std::min< u32 >( kTile, lines - y );
+				ti.SetLoadAddress( image_addr + ( y * vi_width + x ) * 2 );
+				ti.SetWidth( w );
+				ti.SetHeight( h );
+				ti.SetPitch( vi_width * 2 );
+				std::shared_ptr<CNativeTexture> linear = gRenderer->LoadTextureDirectly( ti, true );
+				gRenderer->Draw2DTexture( (f32)x, (f32)y, (f32)( x + w ), (f32)( y + h ), 0.0f, 0.0f, (f32)w, (f32)h, linear );
+			}
+		}
 		if( scissors.left < scissors.right && scissors.top < scissors.bottom )
 			gRenderer->SetScissor( scissors.left, scissors.top, scissors.right, scissors.bottom );
 		return;
@@ -771,9 +811,13 @@ void DLParser_S2DEX_Bg1cyc( MicroCodeCommand command )
 	{
 		extern bool gAutoloadRspLog;
 		const uObjScaleBg *b = (const uObjScaleBg*)(g_pu8RamBase + RDPSegAddr(command.inst.cmd1));
-		if( FILE * f = gAutoloadRspLog ? fopen( "autoload.log", "a" ) : nullptr )
+		extern bool AutoloadNewShape( u32 kind, u32 a, u32 b, u32 c );
+		const u32 vi_w = Memory_VI_GetRegister( VI_WIDTH_REG );
+		if( FILE * f = ( gAutoloadRspLog || AutoloadNewShape( 2, b->imageW | ( b->imageH << 16 ), b->frameW | ( b->frameH << 16 ),
+				b->imageFmt | ( b->imageSiz << 8 ) | ( g_CI.Width << 16 ) ^ ( vi_w << 4 ) ) ) ? fopen( "autoload.log", "a" ) : nullptr )
 		{
-			fprintf( f, "Bg1cyc img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
+			fprintf( f, "Bg1cyc vi=%u vi_width=%u ciW=%u ", CPU_GetVerticalInterruptCount(), vi_w, g_CI.Width );
+			fprintf( f, "img=%08x fmt=%u siz=%u imgW=%u imgH=%u imgX=%d imgY=%d frame=%d,%d %ux%u scale=%u,%u ci=%08x\n", RDPSegAddr(b->imagePtr), b->imageFmt, b->imageSiz, b->imageW, b->imageH, b->imageX, b->imageY, b->frameX, b->frameY, b->frameW, b->frameH, (u32)b->scaleW, (u32)b->scaleH, g_CI.Address );
 			fclose( f );
 		}
 	}
