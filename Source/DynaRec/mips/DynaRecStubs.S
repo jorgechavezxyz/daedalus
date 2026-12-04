@@ -127,18 +127,18 @@ _EnterDynaRec:
 #######################################################################################
 #	Check gCPUState.StuffToDo. If non-zero, performs any required handling then exits
 #	the dynarec system. If the flag is zero this just returns immediately.
-#	NB: As a significant optinisation the dynarec system patches the first two ops
-#	of this function to return immediately in the case the gCPUState.StuffToDo is not set.
+#	It used to be patched in place ('jr ra; nop' while nothing was pending) instead of
+#	testing the flag; emulators with a JIT kept running the stale copy and hung.
 #
 _ReturnFromDynaRecIfStuffToDo:
 
-# Sanity checking logic
-#	lw		$v0, _StuffToDo($fp)		# StuffToDo
-#	bne		$v0, $0, exception_exit
-#	nop
-#	jr		$ra					# Just return back to caller
-#	nop
-#exception_exit:
+	# Uses v1, not v0: the READ_BITS stubs load through the v0 their handler returned.
+	lw		$v1, _StuffToDo($fp)		# StuffToDo
+	bne		$v1, $0, exception_exit
+	nop
+	jr		$ra					# Just return back to caller
+	nop
+exception_exit:
 
 	jal		HandleException_extern
 	nop

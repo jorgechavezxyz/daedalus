@@ -32,12 +32,26 @@ extern "C" { void _DaedalusICacheInvalidate( const void * address, u32 length );
 namespace AssemblyUtils
 {
 
+// Invalidate the instruction cache around a jump before reading its instruction word back.
+// Emulators with a JIT (PPSSPP JIT and IR cores) mark the first word of each block they compile
+// with their own opcode, and a data read returns that marker until the block is invalidated; an
+// exit jump right after a call starts such a block, so PatchJumpLong misread it as a branch and
+// corrupted it (the dynarec hung at boot there). On a PSP this is just a cheap cache operation.
+static void	InvalidateBeforeCodeRead( CJumpLocation jump )
+{
+	const u8 * p_lower( RoundPointerDown( jump.GetTargetU8P(), 64 ) );
+	const u8 * p_upper( RoundPointerUp( jump.GetTargetU8P() + 8, 64 ) );
+	_DaedalusICacheInvalidate( p_lower, p_upper - p_lower );
+}
+
 
 //	Patch a long jump to target the specified location.
 //	Return true if the patching succeeded (i.e. within range), false otherwise
 
 bool	PatchJumpLong( CJumpLocation jump, CCodeLabel target )
 {
+	InvalidateBeforeCodeRead( jump );
+
 	// Get an uncached pointer
 	PspOpCode *	p_jump_addr( reinterpret_cast< PspOpCode * >( jump.GetWritableU8P() ) );
 	PspOpCode &	op_code( *p_jump_addr );
@@ -87,6 +101,7 @@ bool	PatchJumpLong( CJumpLocation jump, CCodeLabel target )
 // Read the instruction word at a jump location (used to restore it later).
 u32		ReadJumpOp( CJumpLocation jump )
 {
+	InvalidateBeforeCodeRead( jump );
 	return *reinterpret_cast< const u32 * >( jump.GetWritableU8P() );
 }
 
@@ -122,6 +137,8 @@ bool	PatchJumpLongAndFlush( CJumpLocation jump, CCodeLabel target )
 //	Replace a branch instruction with an unconditional jump
 void		ReplaceBranchWithJump( CJumpLocation branch, CCodeLabel target )
 {
+	InvalidateBeforeCodeRead( branch );
+
 	// Get an uncached pointer
 	PspOpCode *	p_jump_addr( reinterpret_cast< PspOpCode * >( branch.GetWritableU8P() ) );
 	PspOpCode &	op_code( *p_jump_addr );

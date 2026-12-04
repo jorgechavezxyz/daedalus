@@ -153,64 +153,20 @@ extern "C" { void output_extern( u32 val ) { printf("%d\n", val); } }
 extern "C" { void _ReturnFromDynaRecIfStuffToDo( u32 register_mask ); }
 extern "C" { void _DaedalusICacheInvalidate( const void * address, u32 length ); }
 
-bool			gHaveSavedPatchedOps = false;
-PspOpCode		gOriginalOps[2];
-PspOpCode		gReplacementOps[2];
-
 #define URO_HI_SIGN_EXTEND 0	// Sign extend from src
 #define URO_HI_CLEAR	   1	// Clear hi bits
 
+// _ReturnFromDynaRecIfStuffToDo tests gCPUState.StuffToDo itself. It used to be patched in place
+// ('jr ra; nop' while nothing was pending) every time the flag changed; emulators with a JIT
+// (PPSSPP JIT and IR cores) kept running the stale copy, so pending interrupts were never taken
+// and the dynarec hung at boot. The stub only runs after generic ops that can raise exceptions,
+// so the extra load costs little.
 void Dynarec_ClearedCPUStuffToDo()
 {
-	// Replace first two ops of _ReturnFromDynaRecIfStuffToDo with 'jr ra, nop'
-	u8 *			p_void_function( reinterpret_cast< u8 * >( _ReturnFromDynaRecIfStuffToDo ) );
-	PspOpCode *		p_function_address = reinterpret_cast< PspOpCode * >( make_uncached_ptr( p_void_function ) );
-
-	if(!gHaveSavedPatchedOps)
-	{
-		gOriginalOps[0] = p_function_address[0];
-		gOriginalOps[1] = p_function_address[1];
-
-		PspOpCode	op_code;
-		op_code._u32 = 0;
-		op_code.op = OP_SPECOP;
-		op_code.spec_op = SpecOp_JR;
-		op_code.rs = PspReg_RA;
-		gReplacementOps[0] = op_code;		// JR RA
-		gReplacementOps[1]._u32 = 0;		// NOP
-
-		gHaveSavedPatchedOps = true;
-	}
-
-	p_function_address[0] = gReplacementOps[0];
-	p_function_address[1] = gReplacementOps[1];
-
-	const u8 * p_lower( RoundPointerDown( p_void_function, 64 ) );
-	const u8 * p_upper( RoundPointerUp( p_void_function + 8, 64 ) );
-	const u32  size( p_upper - p_lower);
-	//sceKernelDcacheWritebackRange( p_lower, size );
-	//sceKernelIcacheInvalidateRange( p_lower, size );
-
-	_DaedalusICacheInvalidate( p_lower, size );
 }
 
 void Dynarec_SetCPUStuffToDo()
 {
-	// Restore first two ops of _ReturnFromDynaRecIfStuffToDo
-
-	u8 *			p_void_function( reinterpret_cast< u8 * >( _ReturnFromDynaRecIfStuffToDo ) );
-	PspOpCode *		p_function_address = reinterpret_cast< PspOpCode * >( make_uncached_ptr( p_void_function ) );
-
-	p_function_address[0] = gOriginalOps[0];
-	p_function_address[1] = gOriginalOps[1];
-
-	const u8 * p_lower( RoundPointerDown( p_void_function, 64 ) );
-	const u8 * p_upper( RoundPointerUp( p_void_function + 8, 64 ) );
-	const u32  size( p_upper - p_lower);
-	//sceKernelDcacheWritebackRange( p_lower, size );
-	//sceKernelIcacheInvalidateRange( p_lower, size );
-
-	_DaedalusICacheInvalidate( p_lower, size );
 }
 
 extern "C"

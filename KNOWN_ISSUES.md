@@ -9,9 +9,16 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 - Recompiler BEQ/BNE/SLT/SLTU/SLTI/SLTIU currently use low-word comparisons in their active code paths; a
   proposed 64-bit patch is saved outside the tree (`night-cmp64.patch`) and remains unvalidated. JPCSP testing
   previously matched six games; GoldenEye differed (one shot 11.9%, 5952 vs 3904 VIs), with cause unexamined.
-  A PPSSPP run using the PSP dynarec repeatedly reached PC `0x70000574` by VI 192 and returned to PPSSPP's
-  home screen. The one-shot register dump did not appear, so this stop is not yet attributed to the compare
-  paths. Do not treat the proposed patch as a fix until it is tested against this failure and regressions.
+  Do not treat the proposed patch as a fix until it is tested against regressions.
+- The dynarec hung at boot under PPSSPP's JIT and IR cores (SM64 at pc 0x80000170 by VI 128; earlier runs saw
+  0x70000574). Fixed 2026-12-03: jump patching read its own generated code back, and those emulators return a
+  block marker opcode for the first word of each block they compile, so an exit jump was misread as a branch
+  and corrupted. The code is now cache-invalidated before it is read, and the stuff-to-do stub tests the flag
+  instead of being patched in place. SM64 now runs with the dynarec in PPSSPP (VI 2048 in 38 s, title screen;
+  frames identical to PPSSPP's interpreter core). capture.sh: DYNAREC=1, PPSSPP_CPUCORE=0|1|2.
+- With the dynarec, SM64's title-screen Mario head is a corrupt spiky mesh (the interpreter draws it
+  correctly). Same frame on PPSSPP's interpreter and JIT cores, so it is a Daedalus dynarec bug, not the
+  emulator; not yet investigated (the low-word compare issue above is one candidate).
 - Factor 5 graphics (Indiana Jones, Battle for Naboo): branch f5-ucode, uncommitted. Intros draw in PPSSPP; some
   frames washed out or white (not compared with a reference); gameplay untested; debug counters still in.
 - Resident Evil 2 (2026-12-03, 3b9be6e5 + f995f13f): video ucodes are ported and routed by ucode checksum; the resize
@@ -27,7 +34,7 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
   attract demo (R.P.D. hall and statue room with 3D characters and dialogue) now render. Still open: the intro FMV is
   decoded (0x3b44/0x3d84 run ~260 frames) but never shown, since the frames go straight to RDRAM; during a room
   change a few tiles can show undecoded data for a frame; gameplay with input and audio (MusyX) untested; the
-  reconversion costs ~2% in the interpreter; the dynarec still lacks the counting idle-loop skip (SHACK_COPYREG). A dynarec implementation (shared helper `CPU_SkipCountingIdleLoop`, new `SHACK_COUNTLOOP`, registers flushed before the call) is saved outside the tree as `dyn-countloop.patch`; it builds but is untested, because the dynarec does not boot in PPSSPP (stops at pc 0x80000170 by VI 128 on SM64, old builds too) and JPCSP is not available to this harness.
+  reconversion costs ~2% in the interpreter; the dynarec still lacks the counting idle-loop skip (SHACK_COPYREG). A dynarec implementation (shared helper `CPU_SkipCountingIdleLoop`, new `SHACK_COUNTLOOP`, registers flushed before the call) is saved outside the tree as `dyn-countloop.patch`; it builds but is untested (the dynarec now boots in PPSSPP; see below).
 - Gauntlet Legends streams its display list: a no-push `G_DL` to itself (`DE010000` at `0x00211B58`) parks the RSP until the CPU rewrites that command with a no-op. Fixed 2026-12-03 (6c8737ee): the list is suspended there and resumed on a later VI once the command changes. PPSSPP interpreter now shows the title/licence screen with the 3D cube at ~65 s (was black; v12 hung at VI 448). The interpreter slowness after VI 448 was an unskipped `j self; nop` idle loop (the interpreter's J speedhack was commented out); enabled 2026-12-03, now ~21 VI/s there (VI 1024 at 63 s, was VI 512 at 50 s). Still gameplay and audio (MusyX) untested, and no JPCSP or PSP run yet.
 - A fresh PPSSPP interpreter run of the rebuilt v12 test control (with capture logging) reproduced the VI 448 stall at PC `0xE009F64C`; it captured one screenshot request at VI 300, triggered at VI 450, and did not advance afterward. The existing PSP64 test build previously reached VI 576 with the GBI1 guard but still rendered a black framebuffer. There is no passing visual result yet.
 - The automated `Tools/regress.py` launch path is not usable in this Codex sandbox: direct `Popen` exits in about 0.4 seconds after PPSSPP's Vulkan probe and never writes `autoload.log`. Opening the same staged EBOOT through PPSSPP's UI starts it correctly. The sandbox also blocks `pgrep`/`ps` process inspection; Activity Monitor was used to verify idle state. No paired automated A/B result has been collected here.
