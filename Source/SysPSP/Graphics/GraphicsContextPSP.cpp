@@ -26,6 +26,8 @@
 #include <pspgu.h>
 #include <pspdisplay.h>
 #include <pspdebug.h>
+#include <pspkernel.h>
+#include <malloc.h>
 
 #include "Interface/ConfigOptions.h"
 #include "Core/ROM.h"
@@ -517,9 +519,30 @@ void IGraphicsContext::SaveScreenshot( const std::filesystem::path filename, s32
 
 	u32 pitch( bufferwidth * bpp );
 
-	buffer = reinterpret_cast< u8 * >( buffer ) + (y * pitch) + (x * bpp);
-
-	PngSaveImage( filename, buffer, nullptr, texture_format, pitch, width, height, false );
+	// Copy the frame to RAM with a GE block transfer and read that copy. Emulators (PPSSPP, JPCSP)
+	// keep rendered framebuffers on the host GPU and only write them back to PSP memory on a
+	// block transfer, so reading VRAM directly saved a black image there. Harmless on hardware.
+	const u32 rows = y + height;
+	const u32 cols = x + width;
+	u8 * copy = static_cast< u8 * >( memalign( 64, pitch * rows ) );
+	if( copy != nullptr && cols <= u32( bufferwidth ) )
+	{
+		static unsigned int __attribute__((aligned(16))) list[ 64 ];
+		sceKernelDcacheWritebackInvalidateRange( copy, pitch * rows );
+		sceGuStart( GU_DIRECT, list );
+		sceGuCopyImage( pixelformat, 0, 0, cols, rows, bufferwidth, buffer, 0, 0, bufferwidth, copy );
+		sceGuTexSync();
+		sceGuFinish();
+		sceGuSync( 0, 0 );
+		const u8 * src = reinterpret_cast< const u8 * >( reinterpret_cast< u32 >( copy ) | 0x40000000 );	// uncached
+		PngSaveImage( filename, src + (y * pitch) + (x * bpp), nullptr, texture_format, pitch, width, height, false );
+	}
+	else
+	{
+		buffer = reinterpret_cast< u8 * >( buffer ) + (y * pitch) + (x * bpp);
+		PngSaveImage( filename, buffer, nullptr, texture_format, pitch, width, height, false );
+	}
+	free( copy );
 }
 
 //*****************************************************************************

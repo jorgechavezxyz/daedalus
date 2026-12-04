@@ -36,7 +36,9 @@ All testing is in emulators (PPSSPP interpreter, JPCSP recompiler). Nothing sinc
 
 - First start without a `Roms` or `SaveStates` folder ended the program ~2 s after boot. Fixed 2026-12-03 (a9c29991).
 - Savestate load list showed "Empty slot" / wrong previews and Triangle-delete did nothing. Fixed 2026-12-03 (a2c0d456), checked in PPSSPP with fixture slots.
-- Paper Mario is not hung in the PPSSPP interpreter. With the J idle-loop skip (2026-12-03) it reaches VI 1152 in 45 s there (was 256, ~6 VI/s), but the suite screenshots up to VI 562 are still black although it flips ~500 frames; not yet investigated.
+- Paper Mario is not hung in the PPSSPP interpreter. With the J idle-loop skip (2026-12-03) it reaches VI 1152 in 45 s there (was 256, ~6 VI/s), Its black suite screenshots were a harness problem, not the game: see the screenshot entry below.
+
+- In-emulator screenshots (`ScreenShots/<game>/sd*.png`, used by `Tools/regress.py`) were always black under PPSSPP: `SaveScreenshot` read VRAM directly, and PPSSPP keeps rendered frames on the host GPU until a GE block transfer. Fixed 2026-12-03: the frame is copied to RAM with `sceGuCopyImage` first. Earlier regress reports' "shot diffs 0.0%" compared black images, so those rows checked speed, audio and saves only (capture.sh UI shots were real). A same-build full-suite run now gives 15/15 PASS with 22 of 44 shots showing real frames; the rest are genuinely black moments (e.g. SM64 fades).
 
 ## Not verified
 - Savestate save/load with the FPR upper halves.
