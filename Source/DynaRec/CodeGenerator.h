@@ -68,6 +68,8 @@ class CCodeGenerator
 
 		virtual CJumpLocation		GenerateOpCode(const STraceEntry& ti, bool branch_delay_slot, const SBranchDetails * p_branch, CJumpLocation * p_branch_jump) = 0;
 		virtual CJumpLocation		ExecuteNativeFunction( CCodeLabel speed_hack, bool check_return = false ) = 0;
+		// Call CPU_SkipCountingIdleLoop( delay_op ) with the guest registers in memory. Optional.
+		virtual void				GenerateCountingIdleSkip( u32 delay_op ) {}
 
 		// Where execution continues after the branch delay slot op generated next, when it is
 		// known at compile time (direct branches), else 0. Set before each GenerateOpCode call.

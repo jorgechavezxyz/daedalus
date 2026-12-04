@@ -698,6 +698,11 @@ void CFragment::Assemble( std::shared_ptr<CCodeBufferManager> p_manager,
 				p_generator->ExecuteNativeFunction( CCodeLabel( reinterpret_cast< const void * >( CPU_SkipToNextEvent ) ) );
 			}
 #endif
+			if( p_branch->SpeedHack == SHACK_COUNTLOOP && p_branch->DelaySlotTraceIndex >= 0 &&
+				u32( p_branch->DelaySlotTraceIndex ) < trace.size() )
+			{
+				p_generator->GenerateCountingIdleSkip( trace[ p_branch->DelaySlotTraceIndex ].OpCode._u32 );
+			}
 		}
 
 		CJumpLocation	branch_jump( nullptr );

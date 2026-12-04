@@ -37,7 +37,8 @@ enum SpeedHackProbe
 	SHACK_NONE,
 	SHACK_POSSIBLE,
 	SHACK_SKIPTOEVENT,
-	SHACK_COPYREG
+	SHACK_COPYREG,
+	SHACK_COUNTLOOP		// BEQ r,r self / [D]ADDIU r,r,imm: skip, adding imm per skipped spin
 };
 
 struct SBranchDetails

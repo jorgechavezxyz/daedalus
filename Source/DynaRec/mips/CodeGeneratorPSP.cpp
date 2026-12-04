@@ -1810,6 +1810,28 @@ void	CCodeGeneratorPSP::GenerateGenericR4300( OpCode op_code, CPU_Instruction p_
 
 //
 
+// The helper changes a guest register: write the cached ones back and drop them, so the loop
+// register is reloaded from gGPR afterwards (as for a generic op fallback).
+void CCodeGeneratorPSP::GenerateCountingIdleSkip( u32 delay_op )
+{
+	FlushAllRegisters( mRegisterCache, true );
+
+	PspOpCode	op1;
+	PspOpCode	op2;
+	GetLoadConstantOps( PspReg_A0, delay_op, &op1, &op2 );
+	if( op2._u32 == 0 )
+	{
+		JAL( CCodeLabel( reinterpret_cast< const void * >( CPU_SkipCountingIdleLoop ) ), false );
+		AppendOp( op1 );
+	}
+	else
+	{
+		AppendOp( op1 );
+		JAL( CCodeLabel( reinterpret_cast< const void * >( CPU_SkipCountingIdleLoop ) ), false );
+		AppendOp( op2 );
+	}
+}
+
 CJumpLocation CCodeGeneratorPSP::ExecuteNativeFunction( CCodeLabel speed_hack, bool check_return )
 {
 	JAL( speed_hack, true );

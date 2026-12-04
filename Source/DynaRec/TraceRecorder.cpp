@@ -131,6 +131,10 @@ CTraceRecorder::EUpdateTraceStatus	CTraceRecorder::UpdateTrace( u32 address,
 				mBranchDetails[ mActiveBranchIdx ].SpeedHack = SHACK_SKIPTOEVENT;
 
 			}
+			else if ( !mTraceBuffer.empty() && CPU_IsCountingIdleLoop( mTraceBuffer.back().OpCode._u32, op_code._u32 ) )
+			{
+				mBranchDetails[ mActiveBranchIdx ].SpeedHack = SHACK_COUNTLOOP;
+			}
 #ifndef DAEDALUS_SILENT
 			else if (op_code.op == OP_ADDIU || op_code.op == OP_DADDI || op_code.op == OP_ADDI || op_code.op == OP_DADDIU)
 			{	// We don't handle COPYREG SPEEDHACKS
