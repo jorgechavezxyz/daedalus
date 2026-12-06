@@ -9,8 +9,6 @@
 #include "HLEAudio/HLEAudioInternal.h"
 #include "HLEAudio/HLEAudioState.h"
 
-extern bool isMKABI;
-extern bool isZeldaABI;
 
 // Saturating add of one DMEM buffer into another (mupen64plus-rsp-hle alist_add).
 // This was a no-op before, so mixes using it were silently dropped (Zelda OoT/MM, 1080,

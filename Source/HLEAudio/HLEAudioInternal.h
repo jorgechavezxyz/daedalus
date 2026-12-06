@@ -440,7 +440,8 @@ void Audio_MusyX_v2(u32 sfd_ptr, u32 sfd_count);
 // ToDo : remove these and use the ones already provided by the core?
 #define dmem ((u8 *)g_pMemoryBuffers[MEM_SP_MEM] + SP_DMA_DMEM)
 #define imem ((u8 *)g_pMemoryBuffers[MEM_SP_MEM] + SP_DMA_IMEM)
-#define rdram ((u8 *)g_pMemoryBuffers[MEM_RD_RAM])
+#include "HLEAudio/AudioMEShared.h"
+#define rdram (gAudioRdram)
 
 // Use these functions to interface with the HLE Audio...
 void Audio_Ucode();

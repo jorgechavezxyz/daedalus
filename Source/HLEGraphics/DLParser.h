@@ -31,6 +31,10 @@ bool DLParser_Initialise();
 void DLParser_Finalise();
 
 const u32 kUnlimitedInstructionCount = u32( ~0 );
+// Set while a display list waits on a branch to itself for the CPU to write the rest of it (Gauntlet
+// Legends). The parser keeps its state; the next DLParser_Process() call carries on from there.
+extern bool gDlistStalled;
+
 u32 DLParser_Process(u32 instruction_limit = kUnlimitedInstructionCount, DLDebugOutput * debug_output = nullptr);
 
 #endif // HLEGRAPHICS_DLPARSER_H_

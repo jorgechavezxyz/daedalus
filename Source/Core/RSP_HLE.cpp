@@ -18,6 +18,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 
+#include "HLEGraphics/DLParser.h"
 #include "Base/Types.h"
 #include "Utility/BenchTimers.h"
 #include <cstring> 
@@ -252,12 +253,65 @@ EProcessResult RSP_HLE_Hvqm(OSTask * task)
 }
 
 void RSP_HLE_Reset()
-{}
+{
+	RSP_HLE_FinishAudio();
+}
+
+// A waiting display list is retried with the RSP still busy (not halted) until it completes.
+static const u32 kStallRetryCycles = 2000;
+static u32 gStalledData = 0;
+
+static void RSP_HLE_ScheduleSPEvent(u32 delay)
+{
+	for (u32 i = 0; i < gCPUState.NumEvents; ++i)
+		if (gCPUState.Events[i].mEventType == CPU_EVENT_SP)
+			return;
+	CPU_AddEvent(delay, CPU_EVENT_SP);
+}
+
+// An audio task running asynchronously (PSP Media Engine) is reported done once it finished.
+static const u32 kAudioPollCycles = 2000;
+static bool gAudioTaskPending = false;
+
+void RSP_HLE_FinishAudio()
+{
+	if (!gAudioTaskPending)
+		return;
+	gAudioTaskPending = false;
+	if (gAudioPlugin != nullptr)
+		gAudioPlugin->FinishTask();
+}
+
+void RSP_HLE_SPEvent()
+{
+	if (gAudioTaskPending)
+	{
+		if (gAudioPlugin != nullptr && gAudioPlugin->IsTaskRunning())
+		{
+			RSP_HLE_ScheduleSPEvent(kAudioPollCycles);
+			return;
+		}
+		RSP_HLE_FinishAudio();
+	}
+	if (gDlistStalled)
+	{
+		RSP_HLE_Graphics();
+		if (gDlistStalled)
+		{
+			RSP_HLE_ScheduleSPEvent(kStallRetryCycles);
+			return;
+		}
+	}
+	RSP_HLE_Finished(SP_STATUS_TASKDONE|SP_STATUS_BROKE|SP_STATUS_HALT);
+}
 
 void RSP_HLE_ProcessTask()
 {
 	OSTask * pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
 	EProcessResult	result( PR_NOT_STARTED );
+
+	// The previous audio task must be finished before the RSP takes another one.
+	RSP_HLE_FinishAudio();
 
 	// non task
 	if(pTask->t.ucode_boot_size > 0x1000)
@@ -275,11 +329,28 @@ void RSP_HLE_ProcessTask()
 			{
 				return;
 			}
+			// SP_STATUS written again while this list waits: it is still running
+			if (gDlistStalled && gStalledData == (u32)pTask->t.data_ptr)
+				return;
+			gDlistStalled = false;
 			{ BENCH_SCOPE( BENCH_GFX ); result = RSP_HLE_Graphics(); }
+			if (gDlistStalled)
+			{
+				gStalledData = (u32)pTask->t.data_ptr;
+				RSP_HLE_ScheduleSPEvent(kStallRetryCycles);
+				return;
+			}
 			break;
 
 		case M_AUDTASK:
 			{ BENCH_SCOPE( BENCH_AUDIO ); result = RSP_HLE_Audio(); }
+			if (result == PR_STARTED)
+			{
+				// Same minimum busy time as a synchronous audio task (4000 cycles), then poll.
+				gAudioTaskPending = true;
+				RSP_HLE_ScheduleSPEvent(4000);
+				return;
+			}
 			break;
 
 		case M_VIDTASK:

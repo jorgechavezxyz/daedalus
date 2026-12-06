@@ -35,8 +35,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "HLEAudio/HLEAudioInternal.h"
 #include "HLEAudio/HLEAudioState.h"
 
-bool isMKABI = false;
-bool isZeldaABI = false;
+AudioMEPadded<bool> isMKABI_me AUDIO_ME_SHARED = {false};
+AudioMEPadded<bool> isZeldaABI_me AUDIO_ME_SHARED = {false};
 
 AudioHLEInstruction ABI2[0x20] = {
 // std::array<AudioHLEInstruction, 0x20> ABI2 = {

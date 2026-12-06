@@ -43,6 +43,11 @@ public:
   virtual u32 ReadLength() = 0;
   virtual EProcessResult ProcessAList() = 0;
 
+  // A task ProcessAList started asynchronously (PR_STARTED, PSP Media Engine) is still running.
+  virtual bool IsTaskRunning() { return false; }
+  // Waits for that task and makes its results visible to the CPU.
+  virtual void FinishTask() {}
+
 };
 
 //

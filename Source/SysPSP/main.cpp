@@ -18,6 +18,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 
+#include "HLEAudio/AudioMEShared.h"
 #include "Base/Types.h"
 
 #include <pspdebug.h>
@@ -389,8 +390,14 @@ static void AutoloadVblCallback(void *)
 	if( FILE * f = fopen( "autoload.log", "a" ) )
 	{
 		fprintf( f, "vi=%u heap_used=%uKB pc=%08x host_ms=%u vi_status=%08x origin=%08x width=%u\n", gAutoloadVbls, (u32)(mallinfo().uordblks / 1024), gCPUState.CurrentPC, (u32)((now - gAutoloadStartTick) / 1000), Memory_VI_GetRegister( VI_STATUS_REG ), Memory_VI_GetRegister( VI_ORIGIN_REG ), Memory_VI_GetRegister( VI_WIDTH_REG ) );
-		extern u32 gAutoloadAudioSig[3]; extern u32 gAutoloadAudioOps;
+		
 		fprintf( f, "audio sig=%08x/%08x/%08x ops=%08x\n", gAutoloadAudioSig[0], gAutoloadAudioSig[1], gAutoloadAudioSig[2], gAutoloadAudioOps );
+		extern u32 gAutoloadAIHash, gAutoloadAIBytes;
+		fprintf( f, "ai hash=%08x bytes=%u\n", gAutoloadAIHash, gAutoloadAIBytes );
+#ifdef DAEDALUS_PSP_USE_ME
+		extern const char * gAutoloadMEState; extern u32 gAutoloadMETasks;
+		fprintf( f, "me state=%s tasks=%u\n", gAutoloadMEState, gAutoloadMETasks );
+#endif
 		fclose( f );
 	}
 }
@@ -430,7 +437,7 @@ int main(int argc, char* argv[])
 			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "interp", 6 ) == 0 )
 				gAutoloadForceInterpreter = true;
 			if( fgets( mode, sizeof(mode), af ) && strncmp( mode, "audio", 5 ) == 0 )
-				gAutoloadAudioMode = 2;	// APM_ENABLED_SYNC
+				gAutoloadAudioMode = strncmp( mode, "audioasync", 10 ) == 0 ? 1 : 2;	// APM_ENABLED_ASYNC / _SYNC
 			fclose( af );
 		}
 #endif

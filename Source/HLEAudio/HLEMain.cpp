@@ -80,11 +80,14 @@ AudioHLEInstruction *Audio_SelectNaudioVariant(u32 sig);
 // Below functions were updated
 //
 
-AudioHLEInstruction *ABI = ABIUnknown;
-bool bAudioChanged = false;
-static u32 gMusyXVersion = 0; // 1/2: MusyX v1/v2 task (ABI_MusyX.cpp), not an alist
-extern bool isMKABI;
-extern bool isZeldaABI;
+AudioMEPadded<u8 *> gAudioRdram_me AUDIO_ME_SHARED = {nullptr};
+// No initialisers that need relocating in the audiome section: ABI is set by Audio_Ucode_Detect.
+static AudioMEPadded<AudioHLEInstruction *> ABI_me AUDIO_ME_SHARED = {nullptr};
+#define ABI (ABI_me.v)
+static AudioMEPadded<bool> bAudioChanged_me AUDIO_ME_SHARED = {false};
+#define bAudioChanged (bAudioChanged_me.v)
+static AudioMEPadded<u32> gMusyXVersion_me AUDIO_ME_SHARED = {0};
+#define gMusyXVersion (gMusyXVersion_me.v) // 1/2: MusyX v1/v2 task (ABI_MusyX.cpp), not an alist
 
 //*****************************************************************************
 //
@@ -101,8 +104,8 @@ void Audio_Reset() {
 //*****************************************************************************
 #ifdef DAEDALUS_AUTOLOAD
 // Test harness: audio ucode signature words and the alist opcodes seen (logged with each vi= line)
-u32 gAutoloadAudioSig[3] = {};
-u32 gAutoloadAudioOps = 0;
+AudioMEPadded<u32[3]> gAutoloadAudioSig_me AUDIO_ME_SHARED = {};
+AudioMEPadded<u32> gAutoloadAudioOps_me AUDIO_ME_SHARED = {0};
 #endif
 
 //*****************************************************************************
@@ -112,7 +115,8 @@ u32 gAutoloadAudioOps = 0;
 // ignore it. Daedalus used to guess from the first opcode 7 it saw (SEGMENT2), which
 // could put Mario Kart in Zelda mode. Unknown signatures keep that heuristic.
 //*****************************************************************************
-static AudioHLEInstruction ABI2_Variant[0x20];
+static AudioMEPadded<AudioHLEInstruction[0x20]> ABI2_Variant_me AUDIO_ME_SHARED;
+#define ABI2_Variant (ABI2_Variant_me.v)
 
 static AudioHLEInstruction *Audio_SelectNeadVariant(u32 sig) {
   enum { NEAD_ZELDA, NEAD_MK, NEAD_SF, NEAD_FZ, NEAD_WRJB, NEAD_UNKNOWN } kind;
@@ -161,7 +165,7 @@ static AudioHLEInstruction *Audio_SelectNeadVariant(u32 sig) {
 }
 
 inline void Audio_Ucode_Detect(OSTask *pTask) {
-  u8 *p_base = g_pu8RamBase + (uintptr_t)pTask->t.ucode_data;
+  u8 *p_base = rdram + (uintptr_t)pTask->t.ucode_data;
 #ifdef DAEDALUS_AUTOLOAD
   gAutoloadAudioSig[0] = *(u32 *)(p_base + 0); gAutoloadAudioSig[1] = *(u32 *)(p_base + 0x10); gAutoloadAudioSig[2] = *(u32 *)(p_base + 0x28);
 #endif
@@ -196,6 +200,8 @@ void Audio_Ucode() {
 #ifdef DAEDALUS_PROFILE
   DAEDALUS_PROFILE("HLEMain::Audio_Ucode");
 #endif
+  if (gAudioRdram == nullptr)
+    gAudioRdram = g_pu8RamBase;
   OSTask *pTask = (OSTask *)(g_pu8SpMemBase + 0x0FC0);
 
   // Only detect ABI once per game
@@ -221,7 +227,7 @@ void Audio_Ucode() {
   gAudioHLEState.LoopVal = 0;
   memset( gAudioHLEState.Segments, 0, sizeof( gAudioHLEState.Segments ) );
 
-  u32 *p_alist = (u32 *)(g_pu8RamBase + (uintptr_t)pTask->t.data_ptr);
+  u32 *p_alist = (u32 *)(rdram + (uintptr_t)pTask->t.data_ptr);
   u32 ucode_size = (pTask->t.data_size >> 3); // ABI5 can return 0 here!!!
 
   while (ucode_size) {

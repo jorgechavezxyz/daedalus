@@ -118,13 +118,20 @@ struct musyx_t {
 typedef void (*mix_sfx_with_main_subframes_t)(musyx_t *musyx, const s16 *subframe, const u16 *gains);
 
 /* Work buffers (static: the Media Engine stack is small). One task runs at a time. */
-musyx_t gMusyx;
-s16 gSamples[SAMPLE_BUFFER_SIZE];
-u8 gAdpcmBuffer[SAMPLE_BUFFER_SIZE * 2 * 5 / 16];
-s16 gAdpcmTable[256]; /* 128 loaded; codebook index can reach 255 (mupen reads past its table) */
-s16 gSfxBuffer[SUBFRAME_SIZE + 4];
-s16 gSfxDelayed[SUBFRAME_SIZE];
-s16 gInterleaveSubframe[SUBFRAME_SIZE];
+AudioMEPadded<musyx_t> gMusyx_me AUDIO_ME_SHARED;
+#define gMusyx (gMusyx_me.v)
+AudioMEPadded<s16[SAMPLE_BUFFER_SIZE]> gSamples_me AUDIO_ME_SHARED;
+#define gSamples (gSamples_me.v)
+AudioMEPadded<u8[SAMPLE_BUFFER_SIZE * 2 * 5 / 16]> gAdpcmBuffer_me AUDIO_ME_SHARED;
+#define gAdpcmBuffer (gAdpcmBuffer_me.v)
+AudioMEPadded<s16[256]> gAdpcmTable_me AUDIO_ME_SHARED;
+#define gAdpcmTable (gAdpcmTable_me.v) /* 128 loaded; codebook index can reach 255 (mupen reads past its table) */
+AudioMEPadded<s16[SUBFRAME_SIZE + 4]> gSfxBuffer_me AUDIO_ME_SHARED;
+#define gSfxBuffer (gSfxBuffer_me.v)
+AudioMEPadded<s16[SUBFRAME_SIZE]> gSfxDelayed_me AUDIO_ME_SHARED;
+#define gSfxDelayed (gSfxDelayed_me.v)
+AudioMEPadded<s16[SUBFRAME_SIZE]> gInterleaveSubframe_me AUDIO_ME_SHARED;
+#define gInterleaveSubframe (gInterleaveSubframe_me.v)
 
 /* mupen64plus-rsp-hle audio.c RESAMPLE_LUT */
 const s16 RESAMPLE_LUT[64 * 4] = {
@@ -165,11 +172,11 @@ const s16 RESAMPLE_LUT[64 * 4] = {
 /* RDRAM access (8MB, same byte order as mupen's dram_uXX on a little-endian host) */
 const u32 DRAM_MASK = 0x7fffff;
 
-inline u8 dram_u8(u32 address) { return g_pu8RamBase[(address & DRAM_MASK) ^ 3]; }
-inline u16 dram_u16(u32 address) { return ((u16 *)g_pu8RamBase)[((address & DRAM_MASK) >> 1) ^ 1]; }
-inline u32 dram_u32(u32 address) { return ((u32 *)g_pu8RamBase)[(address & DRAM_MASK) >> 2]; }
-inline void dram_w16(u32 address, u16 v) { ((u16 *)g_pu8RamBase)[((address & DRAM_MASK) >> 1) ^ 1] = v; }
-inline void dram_w32(u32 address, u32 v) { ((u32 *)g_pu8RamBase)[(address & DRAM_MASK) >> 2] = v; }
+inline u8 dram_u8(u32 address) { return rdram[(address & DRAM_MASK) ^ 3]; }
+inline u16 dram_u16(u32 address) { return ((u16 *)rdram)[((address & DRAM_MASK) >> 1) ^ 1]; }
+inline u32 dram_u32(u32 address) { return ((u32 *)rdram)[(address & DRAM_MASK) >> 2]; }
+inline void dram_w16(u32 address, u16 v) { ((u16 *)rdram)[((address & DRAM_MASK) >> 1) ^ 1] = v; }
+inline void dram_w32(u32 address, u32 v) { ((u32 *)rdram)[(address & DRAM_MASK) >> 2] = v; }
 
 void dram_load_u8(u8 *dst, u32 address, u32 count) {
   while (count != 0) { *(dst++) = dram_u8(address); address += 1; --count; }

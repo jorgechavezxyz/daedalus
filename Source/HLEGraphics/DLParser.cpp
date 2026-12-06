@@ -343,8 +343,11 @@ void DLParser_DumpVtxInfo(u32 address, u32 v0_idx, u32 num_verts)
 //*****************************************************************************
 //
 //*****************************************************************************
+bool gDlistStalled = false;
+
 bool DLParser_Initialise()
 {
+	gDlistStalled = false;
 	gFirstCall = true;
 	gRDPFrame = 0;
 	gAuxAddr = 0;
@@ -420,7 +423,7 @@ static u32 DLParser_ProcessDList(u32 instruction_limit)
 
 	u32 current_instruction_count = 0;
 
-	while(gDlistStackPointer >= 0)
+	while(gDlistStackPointer >= 0 && !gDlistStalled)
 	{
 		if (!DLParser_FetchNextCommand( &command ))
 			break;
@@ -481,6 +484,16 @@ u32 DLParser_Process(u32 instruction_limit, DLDebugOutput * debug_output)
 		CGraphicsContext::Get()->ClearAllSurfaces();
 
 		gFirstCall = false;
+	}
+
+	if(gDlistStalled)
+	{
+		// Resume: all parser and renderer state is still that of the waiting list.
+		gDlistStalled = false;
+		gRenderer->BeginScene();
+		u32 resumed = DLParser_ProcessDList(instruction_limit);
+		gRenderer->EndScene();
+		return resumed;
 	}
 
 	// Update Screen only when something is drawn, otherwise several games ex Army Men will flash or shake.

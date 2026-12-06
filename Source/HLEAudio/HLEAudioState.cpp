@@ -47,7 +47,7 @@ inline s32 FixedPointMul15(s32 a, s32 b) { return s32((a * b) >> 15); }
 void SPNOOP(AudioHLECommand command [[maybe_unused]]) {}
 void UNKNOWN(AudioHLECommand command [[maybe_unused]]) {}
 
-AudioHLEState gAudioHLEState;
+AudioMEPadded<AudioHLEState> gAudioHLEState_me AUDIO_ME_SHARED;
 
 void AudioHLEState::ClearBuffer(u16 addr, u16 count) 
 {

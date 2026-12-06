@@ -11,8 +11,6 @@
 #include "HLEAudio/HLEAudioInternal.h"
 #include "HLEAudio/HLEAudioState.h"
 #include <algorithm>
-extern bool isMKABI;
-extern bool isZeldaABI;
 
 inline u16 Sample_Mask(u32 x) { return (u16)(x & 0xffff); }
 

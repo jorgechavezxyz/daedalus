@@ -12,17 +12,18 @@
 #include "HLEAudio/HLEAudioInternal.h"
 #include "HLEAudio/HLEAudioState.h"
 
-extern bool isMKABI;
-extern bool isZeldaABI;
 
 void FILTER2(AudioHLECommand command) {
 #ifdef DEBUG_AUDIO
   DBGConsole_Msg(0, "FILTER2");
 #endif
 
-  static int cnt = 0;
-  static s16 *lutt6;
-  static s16 *lutt5;
+  static AudioMEPadded<int> cnt_me AUDIO_ME_SHARED = {0};
+  static AudioMEPadded<s16 *> lutt6_me AUDIO_ME_SHARED = {nullptr};
+  static AudioMEPadded<s16 *> lutt5_me AUDIO_ME_SHARED = {nullptr};
+  int &cnt = cnt_me.v;
+  s16 *&lutt6 = lutt6_me.v;
+  s16 *&lutt5 = lutt5_me.v;
   u8 *save = (rdram + (command.cmd1 & 0xFFFFFF));
   u8 t4 = (u8)((command.cmd0 >> 0x10) & 0xFF);
 

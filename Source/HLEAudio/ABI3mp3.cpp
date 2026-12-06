@@ -708,7 +708,8 @@ void CMP3Decode::Decode(AudioHLECommand command) {
   }
 }
 
-CMP3Decode gMP3Decode;
+static AudioMEPadded<CMP3Decode> gMP3Decode_me AUDIO_ME_SHARED;
+#define gMP3Decode (gMP3Decode_me.v)
 
 } // namespace
 

@@ -518,6 +518,7 @@ static void HandleSaveStateOperationOnVerticalBlank()
 	if( gSaveStateOperation == SSO_NONE )
 		return;
 	std::scoped_lock lock(gSaveStateMutex);
+	RSP_HLE_FinishAudio();		// RDRAM must not change under the save state
 
 	//
 	// Handle the save state
@@ -767,7 +768,7 @@ void CPU_HANDLE_COUNT_INTERRUPT()
 		DMA_AI_Complete();
 		break;
 	case CPU_EVENT_SP:
-		RSP_HLE_Finished(SP_STATUS_TASKDONE|SP_STATUS_BROKE|SP_STATUS_HALT);
+		RSP_HLE_SPEvent();
 		break;
 	case CPU_EVENT_PI:
 		DMA_PI_OnEvent();

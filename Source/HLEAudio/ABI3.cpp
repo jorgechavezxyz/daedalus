@@ -92,7 +92,8 @@ static void OVERLOAD(AudioHLECommand command) {
 // 0xE is NAUDIO_02B0. Donkey Kong 64: 7/8 are MIXER (its mixes were lost). MP3 ucodes
 // (Banjo-Tooie, Jet Force Gemini, Mickey, Perfect Dark; Conker): 0 is OVERLOAD, 0xE is
 // NAUDIO_14. Unknown ones keep ABI3.
-static AudioHLEInstruction ABI3_Variant[0x20];
+static AudioMEPadded<AudioHLEInstruction[0x20]> ABI3_Variant_me AUDIO_ME_SHARED;
+#define ABI3_Variant (ABI3_Variant_me.v)
 
 AudioHLEInstruction *Audio_SelectNaudioVariant(u32 sig) {
   const bool plain = (sig == 0x0000127c || sig == 0x00001280);

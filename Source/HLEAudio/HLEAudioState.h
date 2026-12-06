@@ -102,6 +102,8 @@ public:
   s16 EnvWet; // 0x001E(T8)
 };
 
-extern AudioHLEState gAudioHLEState;
+#include "HLEAudio/AudioMEShared.h"
+extern AudioMEPadded<AudioHLEState> gAudioHLEState_me;
+#define gAudioHLEState (gAudioHLEState_me.v)
 
 #endif // HLEAUDIO_AUDIOHLEPROCESSOR_H_

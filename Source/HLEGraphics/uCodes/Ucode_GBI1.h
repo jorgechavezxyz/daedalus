@@ -294,6 +294,8 @@ void DLParser_GBI1_DL( MicroCodeCommand command )
 
 	if( command.dlist.param == G_DL_PUSH )
 		gDlistStackPointer++;
+	else if( address == gDlistStack.address[gDlistStackPointer] - 8 )
+		gDlistStalled = true;	// Branch to itself: wait for the CPU to patch it
 
 	gDlistStack.address[gDlistStackPointer] = address;
 }

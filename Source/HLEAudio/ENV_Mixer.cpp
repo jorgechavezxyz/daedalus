@@ -9,11 +9,13 @@
 #include "HLEAudio/HLEAudioInternal.h"
 #include "HLEAudio/HLEAudioState.h"
 
-extern bool isMKABI;
-extern bool isZeldaABI;
 
-static u32 gEnv_t3 = 0, gEnv_s5 = 0, gEnv_s6 = 0;
-static u16 env[8];
+static AudioMEPadded<u32> gEnv_t3_me AUDIO_ME_SHARED = {0}, gEnv_s5_me AUDIO_ME_SHARED = {0}, gEnv_s6_me AUDIO_ME_SHARED = {0};
+static AudioMEPadded<u16[8]> env_me AUDIO_ME_SHARED;
+#define gEnv_t3 (gEnv_t3_me.v)
+#define gEnv_s5 (gEnv_s5_me.v)
+#define gEnv_s6 (gEnv_s6_me.v)
+#define env (env_me.v)
 
 inline u16 Sample_Mask(u32 x) { return (u16)(x & 0xffff); }
 

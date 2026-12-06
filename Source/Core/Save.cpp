@@ -125,6 +125,10 @@ bool Save_Reset()
 			{
 				DBGConsole_Msg(0, "Loading MemPack from [C%s]", gMempackFileName.string().c_str());
 				file.read(static_cast<char*>(g_pMemoryBuffers[MEM_MEMPACK]), MemoryRegionSizes[MEM_MEMPACK]);
+				// An empty or short file (opening it for update can create one) is not a Controller Pak:
+				// format a blank one, otherwise games find no ID block and report a damaged Pak.
+				if( (size_t)file.gcount() < MemoryRegionSizes[MEM_MEMPACK] )
+					InitMempackContent();
 				gMempackDirty = false;
 			}
 		}
